@@ -47,6 +47,26 @@ def _topic_folder(topic: str) -> str:
     return f"{t}/{t}.md"
 
 
+def _update_index(vault: Path, target: Path) -> None:
+    """Add the page to index.md once; index.md and log.md are never listed."""
+    rel_path = target.relative_to(vault).as_posix()
+    if rel_path in {"index.md", "log.md"}:
+        return
+    index_path = vault / "index.md"
+    if not index_path.exists():
+        index_path.write_text("# index\n", encoding="utf-8")
+    text = index_path.read_text(encoding="utf-8")
+    if f"`{rel_path}`" in text:
+        return
+    link = rel_path.removesuffix(".md")
+    label = link if link == target.stem else f"{link}|{target.stem}"
+    entry = f"- [[{label}]] \u2014 `{rel_path}`\n"
+    with index_path.open("a", encoding="utf-8") as fh:
+        if text and not text.endswith("\n"):
+            fh.write("\n")
+        fh.write(entry)
+
+
 def _append_log(vault: Path, topic: str, rel_path: str) -> None:
     log_path = vault / "log.md"
     now = _now_local()
@@ -76,8 +96,9 @@ def remember(topic: str, content: str, rel_path: str | None = None) -> str:
     with target.open("a", encoding="utf-8") as fh:
         fh.write(block)
 
+    _update_index(vault, target)
     _append_log(vault, topic, target.relative_to(vault).as_posix())
-    return f"Saved to {target.relative_to(vault)}"
+    return f"Saved to {target.relative_to(vault).as_posix()}"
 
 
 @mcp.tool()
