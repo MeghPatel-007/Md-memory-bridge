@@ -3,10 +3,20 @@
 from __future__ import annotations
 
 import importlib
-import sys
+import re
+from datetime import datetime
 from pathlib import Path
+from types import ModuleType
 
 import pytest
+
+LOG_LINE = re.compile(
+    r"^## \[\d{4}-\d{2}-\d{2}\] remember \| (\w+) \| ([\w/]+\.md) \| \d{2}:\d{2}:\d{2}$"
+)
+
+
+def current_year() -> str:
+    return str(datetime.now().year)
 
 
 @pytest.fixture
@@ -17,7 +27,6 @@ def temp_vault(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 @pytest.fixture
-def server(temp_vault: Path) -> object:
-    """Server module imported fresh, with OBSIDIAN_VAULT_PATH already set."""
-    sys.modules.pop("md_memory_bridge.server", None)
+def server(temp_vault: Path) -> ModuleType:
+    """Server module, with OBSIDIAN_VAULT_PATH already set."""
     return importlib.import_module("md_memory_bridge.server")

@@ -47,20 +47,20 @@ def _topic_folder(topic: str) -> str:
     return f"{t}/{t}.md"
 
 
-def _update_index(vault: Path, target: Path) -> None:
-    """Add the page to index.md once; index.md and log.md are never listed."""
-    rel_path = target.relative_to(vault).as_posix()
+def _update_index(vault: Path, rel_path: str, content: str) -> None:
+    """Add the page link and a short content summary to index.md once."""
     if rel_path in {"index.md", "log.md"}:
         return
     index_path = vault / "index.md"
     if not index_path.exists():
         index_path.write_text("# index\n", encoding="utf-8")
     text = index_path.read_text(encoding="utf-8")
-    if f"`{rel_path}`" in text:
-        return
     link = rel_path.removesuffix(".md")
-    label = link if link == target.stem else f"{link}|{target.stem}"
-    entry = f"- [[{label}]] \u2014 `{rel_path}`\n"
+    if f"[[{link}]]" in text or f"[[{link}|" in text:
+        return
+    summary = next((" ".join(line.split()) for line in content.splitlines() if line.strip()), "")
+    summary = summary[:100]
+    entry = f"- [[{link}]] — {summary}\n"
     with index_path.open("a", encoding="utf-8") as fh:
         if text and not text.endswith("\n"):
             fh.write("\n")
@@ -88,23 +88,30 @@ def remember(topic: str, content: str, rel_path: str | None = None) -> str:
     target_rel = rel_path or _topic_folder(topic)
     vault = _vault_dir()
     target = _safe_path(target_rel, vault)
+    relative_path = target.relative_to(vault).as_posix()
+    if relative_path in {"index.md", "log.md"}:
+        raise ValueError(f"Cannot remember into reserved file: {relative_path}")
     target.parent.mkdir(parents=True, exist_ok=True)
 
-    block = f"\n---\n{content.strip()}\n"
+    clean_content = content.strip()
+    block = f"\n---\n{clean_content}\n"
     if not target.exists():
         target.write_text(f"# {target.stem}\n", encoding="utf-8")
     with target.open("a", encoding="utf-8") as fh:
         fh.write(block)
 
-    _update_index(vault, target)
-    _append_log(vault, topic, target.relative_to(vault).as_posix())
-    return f"Saved to {target.relative_to(vault).as_posix()}"
+    _update_index(vault, relative_path, clean_content)
+    _append_log(vault, topic, relative_path)
+    return f"Saved to {relative_path}"
 
 
 @mcp.tool()
 def retrieve(rel_path: str) -> str:
     """Read a content .md file and return its data only (no dates)."""
-    target = _safe_path(rel_path, _vault_dir())
+    vault = _vault_dir()
+    target = _safe_path(rel_path, vault)
+    if target == vault / "log.md":
+        raise ValueError("Cannot retrieve log.md; retrieve content notes only.")
     if not target.exists():
         return f"Not found: {rel_path}"
     return target.read_text(encoding="utf-8")

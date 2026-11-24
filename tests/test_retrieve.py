@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -16,7 +15,6 @@ def test_retrieve_returns_content_without_dates(server, temp_vault: Path) -> Non
     result = server.retrieve("work/work.md")
 
     assert result == note
-    assert str(datetime.now().year) not in result
 
 
 def test_retrieve_missing_note_returns_not_found(server, temp_vault: Path) -> None:
@@ -36,3 +34,10 @@ def test_retrieve_rejects_non_markdown_target(server, temp_vault: Path) -> None:
 
     with pytest.raises(ValueError, match=r"\.md"):
         server.retrieve("notes.txt")
+
+
+def test_retrieve_rejects_log_file(server, temp_vault: Path) -> None:
+    (temp_vault / "log.md").write_text("## [2026-01-01] remembered\n", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="log"):
+        server.retrieve("log.md")

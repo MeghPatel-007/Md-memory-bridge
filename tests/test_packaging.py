@@ -39,7 +39,7 @@ def _frontmatter(text: str) -> tuple[dict[str, str], dict[str, str], str]:
             in_metadata = key == "metadata"
             if not in_metadata:
                 fields[key] = value.strip().strip("\"'")
-        elif in_metadata and ":" in line:
+        elif line[0] in " \t" and in_metadata and ":" in line:
             key, _, value = line.strip().partition(":")
             metadata[key.strip()] = value.strip().strip("\"'")
 
@@ -64,15 +64,16 @@ def test_skill_file_frontmatter_and_tool(skill: str) -> None:
     assert "author" in metadata and metadata["author"]
     assert "version" in metadata and metadata["version"]
 
-    assert skill in body, f"{path} body does not name the `{skill}` MCP tool"
+    assert f"`{skill}`" in body, f"{path} body does not reference the `{skill}` MCP tool"
 
 
-def test_skills_catalog(tmp_path: Path) -> None:
+def test_skills_catalog() -> None:
     path = ROOT / "skills.sh.json"
     assert path.is_file(), "missing skills.sh.json"
     data = json.loads(path.read_text(encoding="utf-8"))
     assert isinstance(data, dict)
 
+    # Offline subset of https://skills.sh/schemas/skills.sh.schema.json.
     allowed = {"$schema", "schema", "notGrouped", "groupings", "paths"}
     assert set(data) <= allowed, f"unexpected keys: {set(data) - allowed}"
 
@@ -80,14 +81,24 @@ def test_skills_catalog(tmp_path: Path) -> None:
         assert data["notGrouped"] in {"top", "bottom"}
 
     groupings = data.get("groupings")
-    assert isinstance(groupings, list) and groupings, "groupings must be a non-empty list"
+    paths = data.get("paths")
+    assert groupings is not None or paths is not None
+    if paths is not None:
+        assert isinstance(paths, list) and paths
+        assert len(paths) == len(set(paths))
+        assert all(isinstance(path, str) and re.fullmatch(r"\./[^\\]+", path) for path in paths)
 
     grouped: set[str] = set()
-    for group in groupings:
-        assert isinstance(group.get("title"), str) and group["title"].strip()
-        skills = group.get("skills")
-        assert isinstance(skills, list), "each grouping needs a skills list"
-        grouped.update(skills)
+    if groupings is not None:
+        assert isinstance(groupings, list) and 1 <= len(groupings) <= 50
+        for group in groupings:
+            assert isinstance(group, dict) and set(group) <= {"title", "description", "skills"}
+            title = group.get("title")
+            assert isinstance(title, str) and 1 <= len(title) <= 120
+            skills = group.get("skills")
+            assert isinstance(skills, list) and 1 <= len(skills) <= 500
+            assert all(isinstance(skill, str) and 1 <= len(skill) <= 120 for skill in skills)
+            grouped.update(skills)
 
     assert grouped == set(SKILLS)
 

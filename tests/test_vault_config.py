@@ -2,21 +2,17 @@
 
 from __future__ import annotations
 
-import re
-from datetime import datetime
 from pathlib import Path
 
-LOG_LINE = re.compile(
-    r"^## \[\d{4}-\d{2}-\d{2}\] remember \| resume \| resume\.md \| \d{2}:\d{2}:\d{2}$"
-)
+from conftest import LOG_LINE
 
 
 def test_remember_writes_and_retrieve_reads_temp_vault(server, temp_vault: Path) -> None:
-    assert server.remember("resume", "Led a database migration.") == "Saved to resume.md"
+    content = "Led a database migration in 2025."
+    assert server.remember("resume", content) == "Saved to resume.md"
 
     note = (temp_vault / "resume.md").read_text(encoding="utf-8")
-    assert "Led a database migration." in note
-    assert str(datetime.now().year) not in note
+    assert content in note
     assert server.retrieve("resume.md") == note
 
 

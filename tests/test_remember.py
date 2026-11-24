@@ -2,22 +2,21 @@
 
 from __future__ import annotations
 
-import re
-from datetime import datetime
 from pathlib import Path
 
-LOG_LINE = re.compile(
-    r"^## \[\d{4}-\d{2}-\d{2}\] remember \| (\w+) \| ([\w/]+\.md) \| \d{2}:\d{2}:\d{2}$"
-)
+import pytest
+
+from conftest import LOG_LINE, current_year
 
 
-def test_resume_topic_writes_date_free_resume(server, temp_vault: Path) -> None:
-    assert server.remember("career", "Led a database migration.") == "Saved to resume.md"
+def test_resume_topic_writes_content_verbatim(server, temp_vault: Path) -> None:
+    content = "Led a database migration in 2025."
+    assert server.remember("career", content) == "Saved to resume.md"
 
     note = (temp_vault / "resume.md").read_text(encoding="utf-8")
     assert note.startswith("# resume\n")
-    assert "Led a database migration." in note
-    assert str(datetime.now().year) not in note
+    assert content in note
+    assert current_year() not in note
 
 
 def test_custom_topic_writes_topic_folder(server, temp_vault: Path) -> None:
@@ -48,9 +47,26 @@ def test_index_lists_each_page_once(server, temp_vault: Path) -> None:
     entries = [line for line in index.splitlines() if line.startswith("- [[")]
 
     assert len(entries) == 2
-    assert sum("resume.md" in line for line in entries) == 1
-    assert sum("os/os.md" in line for line in entries) == 1
+    assert sum("[[resume]]" in line for line in entries) == 1
+    assert sum("[[os/os]]" in line for line in entries) == 1
     assert "[[resume]]" in index
-    assert "[[os/os|os]]" in index
+    assert "[[os/os]]" in index
+    assert "Third fact." in index
     assert "index.md" not in index
     assert "log.md" not in index
+
+
+def test_index_preserves_existing_wikilink(server, temp_vault: Path) -> None:
+    (temp_vault / "index.md").write_text("# index\n- [[resume]] — Existing summary.\n", encoding="utf-8")
+
+    server.remember("resume", "New fact.")
+
+    index = (temp_vault / "index.md").read_text(encoding="utf-8")
+    assert index.count("[[resume]]") == 1
+    assert "Existing summary." in index
+
+
+@pytest.mark.parametrize("rel_path", ["index.md", "log.md"])
+def test_remember_rejects_reserved_files(server, rel_path: str) -> None:
+    with pytest.raises(ValueError, match="reserved"):
+        server.remember("custom", "content", rel_path=rel_path)

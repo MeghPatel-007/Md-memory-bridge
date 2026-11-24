@@ -21,7 +21,7 @@ three skills for the Vercel Skills catalog.
 
 | Path | Purpose |
 | --- | --- |
-| `index.md` | Content catalog. Each page with a link and one-line summary. |
+| `index.md` | Content catalog. Each page has a link and one-line summary from its saved content. |
 | `log.md` | Append-only chronological log. The only place dates and times live. |
 | `resume.md` | Resume facts for resume, career, bio, education, skills, and project topics. Appended, never overwritten. |
 | `<topic>/<topic>.md` | Any other topic, written as its own folder. |
@@ -72,12 +72,6 @@ uv run pytest
 the OpenCode config. No network access is needed.
 
 ## Install and publish
-
-Run the server from this repo:
-
-```sh
-uv run md-memory-bridge
-```
 
 Install the skills into a project from GitHub:
 
