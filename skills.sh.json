@@ -1,0 +1,11 @@
+{
+  "$schema": "https://skills.sh/schemas/skills.sh.schema.json",
+  "notGrouped": "bottom",
+  "groupings": [
+    {
+      "title": "Memory Bridge",
+      "description": "Save, retrieve, and search notes in a local Obsidian vault through the memory-bridge MCP server.",
+      "skills": ["remember", "retrieve", "search"]
+    }
+  ]
+}

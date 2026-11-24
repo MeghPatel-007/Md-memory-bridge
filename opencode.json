@@ -1,0 +1,16 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "skills": ["./skills"],
+  "mcp": {
+    "servers": {
+      "memory-bridge": {
+        "type": "local",
+        "command": ["uv", "run", "md-memory-bridge"],
+        "cwd": ".",
+        "environment": {
+          "OBSIDIAN_VAULT_PATH": "C:\\Users\\meghp\\Documents\\Obsidian Vault"
+        }
+      }
+    }
+  }
+}

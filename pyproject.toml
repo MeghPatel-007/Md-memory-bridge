@@ -1,0 +1,19 @@
+[project]
+name = "md-memory-bridge"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Mᴇɢʜ Pᴀᴛᴇʟ", email = "meghpatel0009@gmail.com" }
+]
+requires-python = ">=3.14"
+dependencies = [
+    "mcp[cli]>=2.3.0",
+]
+
+[project.scripts]
+md-memory-bridge = "md_memory_bridge:main"
+
+[build-system]
+requires = ["uv_build>=0.13.6,<0.14.0"]
+build-backend = "uv_build"
