@@ -1,83 +1,77 @@
 ---
 name: remember
-description: Save durable context to the Obsidian vault through memory-bridge. Use when the user asks to remember, save, or note something, or shares lasting facts about studies, work, schedule, career, or decisions.
+description: Save resume facts to the Obsidian vault through memory-bridge. Use when the user shares or asks to save a job, education, skill, project, bio detail, or target role.
 ---
 
-The vault is an append-only **ledger**: each `remember` call appends one block, blocks are never edited, and later blocks supersede earlier ones. Notes are read back months later with no conversation around them, so every block must stand alone.
+The vault is an append-only **ledger**: each `remember` call appends one block, blocks are never edited, and later blocks supersede earlier ones. Every block is read back months later with no conversation around it, so it must stand alone.
 
-The server creates the `# <topic>` title and updates `index.md` itself. The `index.md` summary is the first line of your content, cut to 100 characters. Save dates go to `log.md` automatically. `search` returns only `yes` or `no`.
+This skill saves **resume material** only: roles and achievements, degrees and certifications, skills, projects, bio details, resume wording and target roles. For anything else, tell the user it falls outside this skill, and stop.
+
+Each entity is saved twice. `resume.md` keeps a **short entry** that reads like a resume line. The full information lives in a **detail page** at `<entity-slug>/<entity-slug>.md`, and the short entry links to it. The slug is the entity name in lowercase kebab-case (`memory-bridge`, `acme-corp`, `btech-cse`); the server creates that folder and page.
+
+The server writes each page title (`# <topic>`) and updates `index.md`. The `index.md` summary is the first line of your content, cut to 100 characters. Save dates go to `log.md` automatically.
 
 ## Steps
 
-1. **Select** the durable facts the user asked to save, or the lasting facts in the part they pointed at. Done when every chosen fact would still matter in a month.
-2. **Split** by topic. One `remember` call per topic.
-3. **Route** each topic. Reuse the exact topic already in `index.md`; for a new topic use lowercase kebab-case, singular.
-
-   | Content                                    | Topic                  |
-   | ------------------------------------------ | ---------------------- |
-   | Jobs, roles, employers, achievements       | `career`               |
-   | Degrees, courses, certifications           | `education`            |
-   | Technical or professional abilities        | `skills`               |
-   | Name, location, links, summary of the user | `bio`                  |
-   | Resume wording, formatting, target roles   | `resume`               |
-   | A project the user built                   | `project`              |
-   | Operating systems study                    | `os`                   |
-   | Database systems study                     | `dbms`                 |
-   | Other studying and coursework              | `study`                |
-   | Workplace tasks, colleagues, processes     | `work`                 |
-   | Plans, deadlines, routines, timetables     | `scheduling`           |
-   | Habits, errands, personal routines         | `daily-life`           |
-   | Choices made and why                       | `decisions`            |
-   | Raw ideas worth keeping                    | `ideas`                |
-   | Anything else                              | a short, specific noun |
-
-   `resume`, `career`, `bio`, `education`, `skills`, and `project` share `resume.md`, so write them as facts that fit one combined resume. Every other topic lives at `<topic>/<topic>.md`.
-
-4. **Check the vault.** `retrieve` `index.md` once per conversation and reuse it; `Not found` means the vault is new. `search` the entity name: `no` means the entity is new. `yes` may come from schema files, so confirm by retrieving the topic page and looking for a `##` section for that entity.
-5. **Ask** when a trigger below fires. Done when the user has answered.
-6. **Write** the block in the format below.
-7. **Call** `remember` with `topic` and `content`; omit `rel_path`.
-8. **Confirm** with each returned path and one line on what was saved. If the tool errors, report the error and stop.
+1. **Select** the resume facts the user asked to save. Done when each one belongs on a resume.
+2. **Check the vault.** `retrieve` `index.md` once per conversation; `Not found` means the vault is new. `search` the entity name: `no` means new. `yes` may come from schema files, so `retrieve` `resume.md` and the detail page, and look for a `##` section for that entity.
+3. **Ask** when a trigger below fires. Done when the user has answered.
+4. **Save the detail page first**: `remember` with `topic: <entity-slug>` and the detail block. The short entry can then link to a page that exists.
+5. **Save the short entry**: `remember` with `topic: resume` and the resume block. Omit `rel_path` on both calls.
+6. **Confirm** with both returned paths and one line on what was saved. If a call errors, report it and stop. A skill with a single small fact (a one-line skill or a bio detail) skips step 4 and saves the short entry alone.
 
 ## Ask first
 
-Hold the call until the user answers when any of these holds:
+Hold the calls until the user answers when any of these holds:
 
-- **Ambiguous topic**: two or more topics are about equally plausible.
-- **Duplicate entity**: the topic page already has a `##` section for this entity. A new entity on an existing page needs no question.
+- **Duplicate entity**: `resume.md` or the detail page already has a `##` section for this entity. A new entity needs no question.
 - **Conflict**: the content contradicts a stored fact.
-- **Sensitive**: health, money, relationship, legal, or private-identifier details. Ask every time, even when the user said "remember this".
+- **Sensitive**: phone, home address, ID numbers, salary, or health details. Ask every time, even when the user said "remember this".
 
 Ask one question with 2-4 concrete options, combining triggers:
 
-> `dbms` already has a section on "Clustered index". Should I:
->
+> `resume.md` already has a section on "Memory Bridge". Should I:
 > 1. Add it as an update to that section
 > 2. Save it as a separate entry
 > 3. Skip saving
 
-## Block format
+## Block formats
+
+Both blocks open with one plain sentence of 100 characters or fewer that stands alone as the index summary.
+
+**Detail block** (full information):
 
 ```
-<One plain sentence, 100 characters or fewer: subject plus core claim.>
+<Sentence: subject plus core claim.>
 
 ## <Entity name>
-- **Type:** fact | decision | preference | how-to | idea | reference
+- **Type:** role | education | skill | project | bio | target
 - **Context:** where this applies and why it matters
 - **Details:**
   - one claim per bullet
-- **Why:** reasoning (decisions and preferences)
 - **Source:** stated by user | inferred | from document <name>
 - **Status:** confirmed | unconfirmed | outdated
 - **Keywords:** search terms and synonyms
-- **Related:** [[page]]
+```
+
+**Resume block** (short entry, three summary bullets at most, no explanation):
+
+```
+<Sentence: subject plus core claim.>
+
+## <Entity name>
+- **Type:** role | education | skill | project | bio | target
+- **Summary:**
+  - resume-style line: what, with what, result
+- **More:** [[entity-slug]]
+- **Status:** confirmed | unconfirmed | outdated
 ```
 
 Omit fields with nothing to say.
 
 The server depends on four rules:
 
-- Line one is a plain sentence that stands alone as the index summary.
+- Line one is a plain sentence, not a heading.
 - Entries start at `##`; the server owns the H1.
 - The separator `---` belongs to the server, so no line in your block is only `---`.
 - The block opens with the sentence, with no YAML frontmatter.
@@ -86,37 +80,45 @@ The server depends on four rules:
 
 - **Self-contained**: name the entity every time, in neutral third person ("Built X using Y").
 - **Atomic**: one claim per bullet.
-- **Exact**: keep numbers, names, and versions as given; mark gaps `Status: unconfirmed`.
-- **Preference**: tag opinions `Type: preference` and put the reason in **Why**.
-- **Timeless**: dates belong only when they are part of the fact (a deadline, an exam date, a start year).
-- **Update**: append `## <Entity> (update)` holding only new or changed facts. When it replaces a stored fact, add `Superseded: <old value>`.
-
-## Links
-
-Link only to pages listed in `index.md`: `[[resume]]` for the resume group, `[[topic]]` for the rest. Point at one entity with `[[resume#Memory Bridge]]` only after seeing that exact `##` heading in a retrieved page. Links go forward only; Obsidian shows backlinks. Omit **Related** when nothing relates.
+- **Exact**: keep numbers, names, versions, and dates as given; mark gaps `Status: unconfirmed`.
+- **Short on the resume**: only what a recruiter would read; everything else goes on the detail page.
+- **Update**: append `## <Entity> (update)` with only new or changed facts, to whichever page holds them. When it replaces a stored fact, add `Superseded: <old value>`.
+- **Links**: `More` points to the detail page you just saved. Link to other pages only if they appear in `index.md`.
 
 ## Example
 
-User: "remember that I chose Obsidian over Notion for my memory vault because it's plain Markdown and works offline"
+User: "remember I built Memory Bridge, an MCP server in Python that connects Claude to my Obsidian vault with remember, retrieve, and search tools"
 
-`index.md` lists `resume` and no `decisions`; `search "Obsidian vault choice"` returns `no`. No trigger fires, so save.
+`search "Memory Bridge"` returns `no`. No trigger fires, so save.
 
-`topic`: `decisions`
+Call 1, `topic`: `memory-bridge`
 
 ```
-Chose Obsidian over Notion as the personal memory vault for plain Markdown and offline use.
+Memory Bridge is a Python MCP server connecting Claude to an Obsidian vault.
 
-## Memory vault tool choice
-- **Type:** decision
-- **Context:** Storage for the memory-bridge MCP server, a portfolio project
+## Memory Bridge
+- **Type:** project
+- **Context:** Gives Claude persistent memory stored as Markdown in a local vault
 - **Details:**
-  - Chosen: Obsidian
-  - Rejected: Notion
-- **Why:** Plain Markdown files, fully offline, stored locally
+  - Built in Python as an MCP server
+  - Exposes three tools: remember, retrieve, search
+  - Storage: Obsidian vault
 - **Source:** stated by user
 - **Status:** confirmed
-- **Keywords:** obsidian, notion, vault, pkm, note-taking, local-first
-- **Related:** [[resume]]
+- **Keywords:** memory bridge, mcp, obsidian, claude, python, llm memory
 ```
 
-Reply: "Saved to `decisions/decisions.md`: decision to use Obsidian over Notion."
+Call 2, `topic`: `resume`
+
+```
+Built Memory Bridge, a Python MCP server giving Claude Obsidian-backed memory.
+
+## Memory Bridge
+- **Type:** project
+- **Summary:**
+  - Python MCP server with remember, retrieve, and search tools over an Obsidian vault
+- **More:** [[memory-bridge]]
+- **Status:** confirmed
+```
+
+Reply: "Saved to `memory-bridge/memory-bridge.md` (full details) and `resume.md` (short entry): Memory Bridge project."
