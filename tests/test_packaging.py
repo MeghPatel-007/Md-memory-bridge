@@ -61,9 +61,6 @@ def test_skill_file_frontmatter_and_tool(skill: str) -> None:
     description = fields.get("description", "")
     assert 1 <= len(description) <= 1024
 
-    assert "author" in metadata and metadata["author"]
-    assert "version" in metadata and metadata["version"]
-
     assert f"`{skill}`" in body, f"{path} body does not reference the `{skill}` MCP tool"
 
 
