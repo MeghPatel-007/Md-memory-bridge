@@ -16,7 +16,6 @@ from typing import List
 from mcp.server.mcpserver import MCPServer
 
 DEFAULT_VAULT = r"C:\Users\meghp\Documents\Obsidian Vault"
-VAULT_DIR = Path(os.getenv("OBSIDIAN_VAULT_PATH", DEFAULT_VAULT)).resolve()
 
 mcp = MCPServer("memory-bridge")
 
@@ -25,10 +24,15 @@ def _now_local() -> datetime:
     return datetime.now()
 
 
-def _safe_path(rel_path: str) -> Path:
+def _vault_dir() -> Path:
+    """Resolve the vault root on every call so tests can inject a temp vault."""
+    return Path(os.getenv("OBSIDIAN_VAULT_PATH", DEFAULT_VAULT)).resolve()
+
+
+def _safe_path(rel_path: str, vault: Path) -> Path:
     cleaned = rel_path.strip().lstrip("/\\")
-    target = (VAULT_DIR / cleaned).resolve()
-    if target != VAULT_DIR and VAULT_DIR not in target.parents:
+    target = (vault / cleaned).resolve()
+    if target != vault and vault not in target.parents:
         raise ValueError("Access denied: path must stay inside OBSIDIAN_VAULT_PATH.")
     if target.suffix.lower() != ".md":
         raise ValueError("Only .md Markdown files are supported.")
@@ -43,8 +47,8 @@ def _topic_folder(topic: str) -> str:
     return f"{t}/{t}.md"
 
 
-def _append_log(topic: str, rel_path: str) -> None:
-    log_path = VAULT_DIR / "log.md"
+def _append_log(vault: Path, topic: str, rel_path: str) -> None:
+    log_path = vault / "log.md"
     now = _now_local()
     date_str = now.strftime("%Y-%m-%d")
     time_str = now.strftime("%H:%M:%S")
@@ -62,7 +66,8 @@ def remember(topic: str, content: str, rel_path: str | None = None) -> str:
     rel_path: optional explicit vault-relative path; otherwise derived from topic.
     """
     target_rel = rel_path or _topic_folder(topic)
-    target = _safe_path(target_rel)
+    vault = _vault_dir()
+    target = _safe_path(target_rel, vault)
     target.parent.mkdir(parents=True, exist_ok=True)
 
     block = f"\n---\n{content.strip()}\n"
@@ -71,14 +76,14 @@ def remember(topic: str, content: str, rel_path: str | None = None) -> str:
     with target.open("a", encoding="utf-8") as fh:
         fh.write(block)
 
-    _append_log(topic, target.relative_to(VAULT_DIR).as_posix())
-    return f"Saved to {target.relative_to(VAULT_DIR)}"
+    _append_log(vault, topic, target.relative_to(vault).as_posix())
+    return f"Saved to {target.relative_to(vault)}"
 
 
 @mcp.tool()
 def retrieve(rel_path: str) -> str:
     """Read a content .md file and return its data only (no dates)."""
-    target = _safe_path(rel_path)
+    target = _safe_path(rel_path, _vault_dir())
     if not target.exists():
         return f"Not found: {rel_path}"
     return target.read_text(encoding="utf-8")
@@ -90,9 +95,10 @@ def search(query: str) -> str:
     q = query.strip().lower()
     if not q:
         return "no"
-    if not VAULT_DIR.exists():
+    vault = _vault_dir()
+    if not vault.exists():
         return "no"
-    for md_file in sorted(VAULT_DIR.rglob("*.md")):
+    for md_file in sorted(vault.rglob("*.md")):
         try:
             text = md_file.read_text(encoding="utf-8").lower()
         except OSError:
