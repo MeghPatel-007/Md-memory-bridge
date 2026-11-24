@@ -76,6 +76,10 @@ def test_skills_catalog() -> None:
     # Offline subset of https://skills.sh/schemas/skills.sh.schema.json.
     allowed = {"$schema", "schema", "notGrouped", "groupings", "paths"}
     assert set(data) <= allowed, f"unexpected keys: {set(data) - allowed}"
+    for key in ("$schema", "schema"):
+        schema_uri = data.get(key)
+        if schema_uri is not None:
+            assert isinstance(schema_uri, str) and re.match(r"^https?://\S+$", schema_uri)
 
     if "notGrouped" in data:
         assert data["notGrouped"] in {"top", "bottom"}
@@ -84,7 +88,8 @@ def test_skills_catalog() -> None:
     paths = data.get("paths")
     assert groupings is not None or paths is not None
     if paths is not None:
-        assert isinstance(paths, list) and paths
+        assert isinstance(paths, list) and len(paths) >= 1
+        assert all(isinstance(path, str) for path in paths)
         assert len(paths) == len(set(paths))
         assert all(isinstance(path, str) and re.fullmatch(r"\./[^\\]+", path) for path in paths)
 
@@ -93,14 +98,19 @@ def test_skills_catalog() -> None:
         assert isinstance(groupings, list) and 1 <= len(groupings) <= 50
         for group in groupings:
             assert isinstance(group, dict) and set(group) <= {"title", "description", "skills"}
+            assert "title" in group and "skills" in group
             title = group.get("title")
             assert isinstance(title, str) and 1 <= len(title) <= 120
+            if "description" in group:
+                assert isinstance(group["description"], str) and len(group["description"]) <= 500
             skills = group.get("skills")
             assert isinstance(skills, list) and 1 <= len(skills) <= 500
+            assert all(isinstance(skill, str) for skill in skills)
             assert all(isinstance(skill, str) and 1 <= len(skill) <= 120 for skill in skills)
             grouped.update(skills)
 
-    assert grouped == set(SKILLS)
+    if groupings is not None:
+        assert grouped == set(SKILLS)
 
 
 def test_opencode_config() -> None:

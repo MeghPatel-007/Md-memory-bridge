@@ -42,3 +42,11 @@ def test_search_missing_vault_returns_no(
     monkeypatch.setenv("OBSIDIAN_VAULT_PATH", str(missing))
 
     assert server.search("resume") == "no"
+
+
+def test_search_ignores_catalog_and_log(server, temp_vault: Path) -> None:
+    (temp_vault / "index.md").write_text("Catalog-only phrase", encoding="utf-8")
+    (temp_vault / "log.md").write_text("Log-only phrase", encoding="utf-8")
+
+    assert server.search("catalog-only") == "no"
+    assert server.search("log-only") == "no"

@@ -51,6 +51,7 @@ def test_index_lists_each_page_once(server, temp_vault: Path) -> None:
     assert sum("[[os/os]]" in line for line in entries) == 1
     assert "[[resume]]" in index
     assert "[[os/os]]" in index
+    assert next(line for line in entries if "[[resume]]" in line).endswith("Second fact.")
     assert "Third fact." in index
     assert "index.md" not in index
     assert "log.md" not in index
@@ -63,7 +64,7 @@ def test_index_preserves_existing_wikilink(server, temp_vault: Path) -> None:
 
     index = (temp_vault / "index.md").read_text(encoding="utf-8")
     assert index.count("[[resume]]") == 1
-    assert "Existing summary." in index
+    assert "New fact." in index
 
 
 @pytest.mark.parametrize("rel_path", ["index.md", "log.md"])

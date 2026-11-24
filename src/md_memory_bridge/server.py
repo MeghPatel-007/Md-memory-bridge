@@ -54,17 +54,21 @@ def _update_index(vault: Path, rel_path: str, content: str) -> None:
     index_path = vault / "index.md"
     if not index_path.exists():
         index_path.write_text("# index\n", encoding="utf-8")
-    text = index_path.read_text(encoding="utf-8")
     link = rel_path.removesuffix(".md")
-    if f"[[{link}]]" in text or f"[[{link}|" in text:
-        return
     summary = next((" ".join(line.split()) for line in content.splitlines() if line.strip()), "")
     summary = summary[:100]
-    entry = f"- [[{link}]] — {summary}\n"
-    with index_path.open("a", encoding="utf-8") as fh:
-        if text and not text.endswith("\n"):
-            fh.write("\n")
-        fh.write(entry)
+    wikilink = f"[[{link}]]"
+    alias_prefix = f"[[{link}|"
+    lines = index_path.read_text(encoding="utf-8").splitlines()
+    for index, line in enumerate(lines):
+        if line.lstrip().startswith("- ") and (wikilink in line or alias_prefix in line):
+            closing_brackets = line.find("]]", line.find("[["))
+            if closing_brackets != -1:
+                lines[index] = f"{line[: closing_brackets + 2]} — {summary}"
+                break
+    else:
+        lines.append(f"- {wikilink} — {summary}")
+    index_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def _append_log(vault: Path, topic: str, rel_path: str) -> None:
@@ -127,6 +131,8 @@ def search(query: str) -> str:
     if not vault.exists():
         return "no"
     for md_file in sorted(vault.rglob("*.md")):
+        if md_file.name.lower() in {"index.md", "log.md"}:
+            continue
         try:
             text = md_file.read_text(encoding="utf-8").lower()
         except OSError:
