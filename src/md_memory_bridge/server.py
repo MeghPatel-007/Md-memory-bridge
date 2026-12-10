@@ -1,31 +1,32 @@
 """Memory Bridge MCP server (mcp 2.x).
 
 Three tools:
-- remember: save conversation context to the vault + append to log.md.
-- retrieve: read a content .md file and return data only (no dates).
-- search: yes/no presence check across vault wiki .md files.
+- remember: capture one session into raw/<slug>.md and update index.md + log.md.
+- retrieve: read a content .md file from raw/, wiki/, or an older root note.
+- search: yes/no presence check across raw/ and wiki/.
 """
 
 from __future__ import annotations
 
 import os
+import re
 from datetime import datetime
 from pathlib import Path
-from typing import List
 
 from mcp.server.mcpserver import MCPServer
 
 DEFAULT_VAULT = r"C:\Users\meghp\Documents\Obsidian Vault"
 
-# Server-managed files: never written through `remember`, never searched.
+# Server-managed root files: never written through `remember`, never searched.
 RESERVED_FILES = {"index.md", "log.md"}
 
-# Schema and helper files that live at the vault root. They are rules, not
-# knowledge, so `remember` must not write to them and `search` must not match them.
-SCHEMA_ROOT_FILES = {"agents.md", "lint.md", "readme.md"}
+# Content folders. `raw/` is the locked, immutable session layer; `wiki/` is the
+# agent-maintained merged layer. `remember` writes only to `raw/`.
+CONTENT_DIRS = {"raw", "wiki"}
 
-# Top-level folders that are not part of the wiki layer.
-NON_WIKI_DIRS = {"raw", "templates", ".obsidian", ".trash"}
+# Templates and hidden folders are not content: `retrieve` skips them and
+# `search` never sees them.
+SKIP_DIRS = {"templates", "template", ".obsidian", ".trash"}
 
 mcp = MCPServer("memory-bridge")
 
@@ -49,40 +50,50 @@ def _safe_path(rel_path: str, vault: Path) -> Path:
     return target
 
 
-def _is_wiki_path(rel_posix: str) -> bool:
-    """True if a vault-relative path belongs to the wiki layer.
+def _relative(vault: Path, target: Path) -> str:
+    return target.relative_to(vault).as_posix()
 
-    False for server-managed files (index.md, log.md), root schema files
-    (AGENTS.md, LINT.md, README.md), and anything under raw/, templates/,
-    .obsidian/, or .trash/.
-    """
+
+def _slug(text: str) -> str:
+    """Turn a readable title into a safe lowercase-kebab file name."""
+    slug = re.sub(r"[^a-z0-9]+", "-", text.strip().lower()).strip("-")
+    return slug or "session"
+
+
+def _is_search_target(rel_posix: str) -> bool:
+    parts = Path(rel_posix).parts
+    return len(parts) > 1 and parts[0].lower() in CONTENT_DIRS
+
+
+def _is_retrievable(rel_posix: str) -> bool:
     parts = Path(rel_posix).parts
     if not parts:
         return False
     if len(parts) == 1:
-        name = parts[0].lower()
-        return name not in RESERVED_FILES and name not in SCHEMA_ROOT_FILES
-    return parts[0].lower() not in NON_WIKI_DIRS
+        return parts[0].lower() != "log.md"
+    return parts[0].lower() not in SKIP_DIRS
 
 
-def _topic_folder(topic: str) -> str:
-    t = topic.strip().lower()
-    resume_topics = {"resume", "career", "bio", "education", "skills", "project"}
-    if t in resume_topics:
-        return "resume.md"
-    return f"{t}/{t}.md"
+def _unique_target(vault: Path, folder: str, slug: str) -> Path:
+    """Return a free <folder>/<slug>.md path, adding a number if it exists."""
+    base = vault / folder
+    candidate = base / f"{slug}.md"
+    n = 2
+    while candidate.exists():
+        candidate = base / f"{slug}-{n}.md"
+        n += 1
+    return candidate
 
 
-def _update_index(vault: Path, rel_path: str, content: str) -> None:
-    """Add the page link and a short content summary to index.md once."""
+def _update_index(vault: Path, rel_path: str, summary: str) -> None:
+    """Add the page link and a short summary to index.md once."""
     if rel_path in RESERVED_FILES:
         return
     index_path = vault / "index.md"
     if not index_path.exists():
         index_path.write_text("# index\n", encoding="utf-8")
     link = rel_path.removesuffix(".md")
-    summary = next((" ".join(line.split()) for line in content.splitlines() if line.strip()), "")
-    summary = summary[:100]
+    summary = " ".join(summary.split())[:100]
     wikilink = f"[[{link}]]"
     alias_prefix = f"[[{link}|"
     lines = index_path.read_text(encoding="utf-8").splitlines()
@@ -97,97 +108,87 @@ def _update_index(vault: Path, rel_path: str, content: str) -> None:
     index_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def _append_log(vault: Path, topic: str, rel_path: str) -> None:
+def _append_log(vault: Path, session: str, rel_path: str) -> None:
     log_path = vault / "log.md"
     now = _now_local()
-    date_str = now.strftime("%Y-%m-%d")
-    time_str = now.strftime("%H:%M:%S")
-    entry = f"## [{date_str}] remember | {topic} | {rel_path} | {time_str}\n"
+    entry = f"## [{now:%Y-%m-%d}] remember | {session} | {rel_path} | {now:%H:%M:%S}\n"
     with log_path.open("a", encoding="utf-8") as fh:
         fh.write(entry)
 
 
 @mcp.tool()
-def remember(topic: str, content: str, rel_path: str | None = None) -> str:
-    """Append a note to the Obsidian wiki vault. Append-only: it cannot edit or delete.
+def remember(session: str, content: str, session_id: str = "") -> str:
+    """Capture one session as a free-form Markdown file in the locked raw/ layer.
 
-        Make one call per topic. Check index.md first (via retrieve) to reuse an
-        existing topic and to avoid duplicating an entity.
+        Create a new note under raw/. This is append-only and immutable: an
+        existing file is never edited or deleted. When the title repeats, a
+        numbered suffix is added (raw/same-title.md, raw/same-title-2.md, ...).
+        The header is a readable title plus an optional session ID; the body is
+        free-form with no fixed sections.
 
         Args:
-            topic: Lowercase kebab-case topic. resume, career, bio, education, skills
-                and project all write to resume.md. Any other topic writes to
-                <topic>/<topic>.md (for example os, dbms, study, work, scheduling,
-                daily-life, decisions, ideas).
-            content: The note text, written in neutral third person.
-                - The first line must be a plain sentence of at most 100 characters,
-                not a heading. The server copies it into index.md as the summary.
-                - Use ## headings for entries.
-                - Do not include an H1 heading, a line that is only ---, YAML
-                frontmatter, or save-time dates. The server writes dates to log.md.
-            rel_path: Leave unset. Overrides the destination path and is only for an
-                explicit user request.
+            session: Readable session title, such as "Create Remember Skill".
+                The server turns it into `raw/<title-slug>.md`.
+            content: The free-form Markdown body. No template. The first
+                non-empty line is copied into index.md as the page summary, so
+                make it a standalone sentence.
+            session_id: Optional harness session ID, written as a header field.
 
         Returns:
             "Saved to <vault-relative path>".
 
-        Raises:
-            ValueError for index.md, log.md, AGENTS.md, LINT.md, README.md, anything
-            under raw/, templates/, .obsidian/ or .trash/, paths outside the vault,
-            and non-.md paths.
-
-        Side effects: appends a --- separator and the content to the page (creating
-        it with a "# <topic>" title if new), replaces that page's summary line in
+        Side effects: creates the raw file, adds or replaces its line in
         index.md, and appends a dated entry to log.md.
     """
-    target_rel = rel_path or _topic_folder(topic)
     vault = _vault_dir()
-    target = _safe_path(target_rel, vault)
-    relative_path = target.relative_to(vault).as_posix()
-    if relative_path in RESERVED_FILES:
-        raise ValueError(f"Cannot remember into reserved file: {relative_path}")
-    if not _is_wiki_path(relative_path):
-        raise ValueError(
-            f"Cannot remember into protected path: {relative_path}. "
-            "Schema files and raw/, templates/ are read-only."
-        )
+    title = session.strip() or "session"
+    slug = _slug(title)
+    target = _unique_target(vault, "raw", slug)
     target.parent.mkdir(parents=True, exist_ok=True)
 
-    clean_content = content.strip()
-    block = f"\n---\n{clean_content}\n"
-    if not target.exists():
-        target.write_text(f"# {target.stem}\n", encoding="utf-8")
-    with target.open("a", encoding="utf-8") as fh:
-        fh.write(block)
+    header = f"# {title}\n"
+    if session_id.strip():
+        header += f"\nSession ID: {session_id.strip()}\n"
+    body = content.strip()
+    target.write_text(f"{header}\n{body}\n", encoding="utf-8")
 
-    _update_index(vault, relative_path, clean_content)
-    _append_log(vault, topic, relative_path)
-    return f"Saved to {relative_path}"
+    relative = _relative(vault, target)
+    summary = next(
+        (" ".join(line.split()) for line in body.splitlines() if line.strip()),
+        title,
+    )
+    _update_index(vault, relative, summary)
+    _append_log(vault, title, relative)
+    return f"Saved to {relative}"
 
 
 @mcp.tool()
 def retrieve(rel_path: str) -> str:
     """Read one Markdown file from the vault and return its full text.
 
-    Read index.md to list every page with a one-line summary and to find valid
-    [[wikilink]] targets. Read a page to see its notes. On a page, blocks are
-    separated by --- lines and later blocks are newer, so they supersede earlier ones.
+    Use it on index.md to list every note with a one-line summary, on a raw/
+    session file to replay a past session, or on a wiki/ topic page. Notes carry
+    no save dates; dates live in log.md, which this tool refuses.
 
     Args:
         rel_path: Vault-relative .md path with forward slashes, for example
-            "index.md", "resume.md" or "dbms/dbms.md".
+            "index.md", "raw/create-remember-skill.md", or "wiki/dbms.md".
 
     Returns:
         The file text, or "Not found: <rel_path>" if it does not exist. A missing
         file is not an error.
 
     Raises:
-        ValueError for log.md, paths outside the vault, and non-.md paths.
+        ValueError for log.md, templates/ or hidden folders, paths outside the
+        vault, and non-.md paths.
     """
     vault = _vault_dir()
     target = _safe_path(rel_path, vault)
-    if target == vault / "log.md":
+    relative = _relative(vault, target)
+    if relative.lower() == "log.md":
         raise ValueError("Cannot retrieve log.md; retrieve content notes only.")
+    if not _is_retrievable(relative):
+        raise ValueError(f"Cannot retrieve schema or hidden path: {relative}")
     if not target.exists():
         return f"Not found: {rel_path}"
     return target.read_text(encoding="utf-8")
@@ -195,13 +196,11 @@ def retrieve(rel_path: str) -> str:
 
 @mcp.tool()
 def search(query: str) -> str:
-    """Check whether text appears in any wiki page. Returns only "yes" or "no".
+    """Check whether text appears in any raw/ or wiki/ note. Returns only "yes" or "no".
 
-    Case-insensitive substring match. It never says which page matched, so after
-    a "yes", call retrieve (index.md first) to find it. Use it before saving to
-    test whether an entity or keyword is already stored. It skips index.md,
-    log.md, AGENTS.md, LINT.md, README.md, and anything under raw/, templates/,
-    .obsidian/ and .trash/.
+    Case-insensitive substring match. It never says which file matched, so after
+    a "yes", call retrieve (index.md first) to find it. It skips index.md,
+    log.md, templates/, and hidden folders.
 
     Args:
         query: A specific term, such as an entity name or keyword, not a full
@@ -217,7 +216,8 @@ def search(query: str) -> str:
     if not vault.exists():
         return "no"
     for md_file in sorted(vault.rglob("*.md")):
-        if not _is_wiki_path(md_file.relative_to(vault).as_posix()):
+        relative = _relative(vault, md_file)
+        if not _is_search_target(relative):
             continue
         try:
             text = md_file.read_text(encoding="utf-8").lower()
