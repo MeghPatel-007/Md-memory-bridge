@@ -133,6 +133,10 @@ Md-memory-bridge/
 
 - :page_facing_up: [**Requirements**](requirements.md) — the behavior contract.
 - :scroll: [**LLM-wiki pattern**](llm-wiki.md) — the layered-wiki idea this adapts.
+- :handshake: [**Contributing**](CONTRIBUTING.md) — setup, workflow, commits, scope boundaries.
+- :shield: [**Security**](SECURITY.md) — supported versions, private reporting, accepted limits.
+- :heart: [**Code of Conduct**](CODE_OF_CONDUCT.md) — Contributor Covenant 2.1.
+- :balance_scale: [**License**](LICENSE) — MIT.
 - :wrench: [**Domain docs**](docs/agents/domain.md) — how the skills consume domain docs.
 - :bug: [**Issue tracker**](docs/agents/issue-tracker.md) — GitHub issue conventions.
 - :jigsaw: [**Agent rules**](AGENTS.md) — repo-level agent instructions.
