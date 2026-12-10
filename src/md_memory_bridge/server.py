@@ -194,12 +194,34 @@ def retrieve(rel_path: str) -> str:
     return target.read_text(encoding="utf-8")
 
 
+SEARCH_LIMIT = 15
+HINT_LIMIT = 120
+
+
+def _hint(text: str) -> str:
+    """Return the cheapest line that tells an agent what the file is about.
+
+    A `Keywords:` line is preferred, so `search` reads two lines instead of a
+    whole topic page. Otherwise the first non-heading line is used.
+    """
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    for line in lines[:4]:
+        if line.lower().startswith("keywords:"):
+            return line[:HINT_LIMIT]
+    for line in lines:
+        if line.startswith("#") or line.lower().startswith("session id:"):
+            continue
+        return " ".join(line.split())[:HINT_LIMIT]
+    return ""
+
+
 @mcp.tool()
 def search(query: str) -> str:
-    """Check whether text appears in any raw/ or wiki/ note. Returns only "yes" or "no".
+    """Find which raw/ or wiki/ notes mention a term, cheapest hint first.
 
-    Case-insensitive substring match. It never says which file matched, so after
-    a "yes", call retrieve (index.md first) to find it. It skips index.md,
+    Case-insensitive substring match. Returns one line per matching file:
+    `path — hint`, where hint is that file's `Keywords:` line when it has one.
+    The agent can then call retrieve on the path directly. It skips index.md,
     log.md, templates/, and hidden folders.
 
     Args:
@@ -207,7 +229,8 @@ def search(query: str) -> str:
             sentence. An empty query returns "no".
 
     Returns:
-        "yes" or "no".
+        Up to 15 `path — hint` lines, then `…and N more` if there are more.
+        "no" when nothing matches.
     """
     q = query.strip().lower()
     if not q:
@@ -215,17 +238,26 @@ def search(query: str) -> str:
     vault = _vault_dir()
     if not vault.exists():
         return "no"
+
+    hits: list[str] = []
     for md_file in sorted(vault.rglob("*.md")):
         relative = _relative(vault, md_file)
         if not _is_search_target(relative):
             continue
         try:
-            text = md_file.read_text(encoding="utf-8").lower()
+            text = md_file.read_text(encoding="utf-8")
         except OSError:
             continue
-        if q in text:
-            return "yes"
-    return "no"
+        if q in text.lower():
+            hint = _hint(text)
+            hits.append(f"{relative} — {hint}" if hint else relative)
+
+    if not hits:
+        return "no"
+    extra = len(hits) - SEARCH_LIMIT
+    if extra > 0:
+        return "\n".join([*hits[:SEARCH_LIMIT], f"…and {extra} more"])
+    return "\n".join(hits)
 
 
 if __name__ == "__main__":

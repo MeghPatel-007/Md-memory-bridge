@@ -30,7 +30,7 @@ def test_search_sees_marker_file_in_temp_vault(server, temp_vault: Path) -> None
     (temp_vault / "raw").mkdir()
     (temp_vault / "raw" / "marker.md").write_text("contains NEEDLE here", encoding="utf-8")
 
-    assert server.search("Needle") == "yes"
+    assert server.search("Needle").startswith("raw/marker.md")
 
 
 def test_tools_follow_vault_change_after_import(
