@@ -6,11 +6,17 @@ The server (`memory-bridge`) exposes three tools over stdio. The skills teach an
 agent when and how to call them. All data stays on your machine: the vault is a
 plain folder of Markdown files.
 
+The vault is a layered second brain, adapted from the LLM-wiki pattern:
+
+- `raw/` is the locked, immutable layer. One free-form file per session.
+- `wiki/` is the agent-maintained merged layer. One file per topic.
+- `templates/` and the root `AGENTS.md` hold the schema and rules.
+
 ## Skills
 
 | Skill | Use it when | MCP tool |
 | --- | --- | --- |
-| `remember` | The user asks to remember, save, or store something. | `remember` |
+| `remember` | The user asks to remember or save the current session. | `remember` |
 | `retrieve` | The user wants to recall or read a stored note. | `retrieve` |
 | `search` | The user asks whether a keyword is already in the vault. | `search` |
 
@@ -21,12 +27,17 @@ three skills for the Vercel Skills catalog.
 
 | Path | Purpose |
 | --- | --- |
-| `index.md` | Content catalog. Each page has a link and one-line summary from its saved content. |
-| `log.md` | Append-only chronological log. The only place dates and times live. |
-| `resume.md` | Resume facts for resume, career, bio, education, skills, and project topics. Appended, never overwritten. |
-| `<topic>/<topic>.md` | Any other topic, written as its own folder. |
+| `raw/<slug>.md` | One free-form file per session. Locked layer: created, never edited or deleted. |
+| `wiki/<topic>.md` | Merged topic pages (future `merge` skill). Agent-maintained layer. |
+| `index.md` | Catalog. Each note has one line with a one-line summary. |
+| `log.md` | Append-only dated log. The only place dates and times live. |
+| `templates/session.md` | Session schema: header and free-form body rules. |
+| `templates/merge.md` | Future merge schema. Not used yet. |
 
-The server only touches `.md` files and refuses paths that escape the vault.
+`remember` writes one file to `raw/`, adds it to `index.md`, and appends a dated
+line to `log.md`. A repeated title gets a numbered suffix; existing files are
+never touched. `retrieve` and `search` cover `raw/` and `wiki/`. The server only
+touches `.md` files and refuses paths that escape the vault.
 
 ## Setup
 
