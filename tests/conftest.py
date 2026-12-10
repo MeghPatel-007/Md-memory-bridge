@@ -11,7 +11,7 @@ from types import ModuleType
 import pytest
 
 LOG_LINE = re.compile(
-    r"^## \[\d{4}-\d{2}-\d{2}\] remember \| (\w+) \| ([\w/]+\.md) \| \d{2}:\d{2}:\d{2}$"
+    r"^## \[\d{4}-\d{2}-\d{2}\] remember \| (.+?) \| ([\w./-]+\.md) \| \d{2}:\d{2}:\d{2}$"
 )
 
 

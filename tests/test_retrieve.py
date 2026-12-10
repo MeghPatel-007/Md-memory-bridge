@@ -1,4 +1,4 @@
-"""Retrieve returns note data only, or a clear Not found, and rejects unsafe paths."""
+"""Retrieve reads content from raw/ and wiki/, or a clear Not found; rejects unsafe paths."""
 
 from __future__ import annotations
 
@@ -7,18 +7,18 @@ from pathlib import Path
 import pytest
 
 
-def test_retrieve_returns_content_without_dates(server, temp_vault: Path) -> None:
-    note = "Met with the team to review candidate pipeline."
-    (temp_vault / "work").mkdir()
-    (temp_vault / "work" / "work.md").write_text(note, encoding="utf-8")
+def test_retrieve_reads_raw_and_wiki(server, temp_vault: Path) -> None:
+    (temp_vault / "raw").mkdir()
+    (temp_vault / "raw" / "session.md").write_text("session body", encoding="utf-8")
+    (temp_vault / "wiki").mkdir()
+    (temp_vault / "wiki" / "topic.md").write_text("topic body", encoding="utf-8")
 
-    result = server.retrieve("work/work.md")
-
-    assert result == note
+    assert server.retrieve("raw/session.md") == "session body"
+    assert server.retrieve("wiki/topic.md") == "topic body"
 
 
 def test_retrieve_missing_note_returns_not_found(server, temp_vault: Path) -> None:
-    assert server.retrieve("study/study.md") == "Not found: study/study.md"
+    assert server.retrieve("raw/missing.md") == "Not found: raw/missing.md"
 
 
 def test_retrieve_rejects_path_escaping_vault(server, temp_vault: Path) -> None:
@@ -41,3 +41,11 @@ def test_retrieve_rejects_log_file(server, temp_vault: Path) -> None:
 
     with pytest.raises(ValueError, match="log"):
         server.retrieve("log.md")
+
+
+def test_retrieve_rejects_schema_templates(server, temp_vault: Path) -> None:
+    (temp_vault / "templates").mkdir()
+    (temp_vault / "templates" / "session.md").write_text("schema", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="schema"):
+        server.retrieve("templates/session.md")

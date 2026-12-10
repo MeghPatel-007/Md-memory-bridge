@@ -8,16 +8,17 @@ from conftest import LOG_LINE
 
 
 def test_remember_writes_and_retrieve_reads_temp_vault(server, temp_vault: Path) -> None:
-    content = "Led a database migration in 2025."
-    assert server.remember("resume", content) == "Saved to resume.md"
+    assert server.remember("Resume Note", "Led a database migration.") == (
+        "Saved to raw/resume-note.md"
+    )
 
-    note = (temp_vault / "resume.md").read_text(encoding="utf-8")
-    assert content in note
-    assert server.retrieve("resume.md") == note
+    note = (temp_vault / "raw" / "resume-note.md").read_text(encoding="utf-8")
+    assert "Led a database migration." in note
+    assert server.retrieve("raw/resume-note.md") == note
 
 
 def test_remember_appends_log_line_in_temp_vault(server, temp_vault: Path) -> None:
-    server.remember("resume", "Some fact.")
+    server.remember("Some Note", "Some fact.")
 
     lines = (temp_vault / "log.md").read_text(encoding="utf-8").splitlines()
     assert LOG_LINE.match(lines[-1])
@@ -26,8 +27,8 @@ def test_remember_appends_log_line_in_temp_vault(server, temp_vault: Path) -> No
 def test_search_sees_marker_file_in_temp_vault(server, temp_vault: Path) -> None:
     assert server.search("needle") == "no"
 
-    (temp_vault / "topic").mkdir()
-    (temp_vault / "topic" / "t.md").write_text("contains NEEDLE here", encoding="utf-8")
+    (temp_vault / "raw").mkdir()
+    (temp_vault / "raw" / "marker.md").write_text("contains NEEDLE here", encoding="utf-8")
 
     assert server.search("Needle") == "yes"
 
@@ -38,7 +39,9 @@ def test_tools_follow_vault_change_after_import(
     other = tmp_path_factory.mktemp("other-vault")
     monkeypatch.setenv("OBSIDIAN_VAULT_PATH", str(other))
 
-    assert server.remember("resume", "Second vault fact.") == "Saved to resume.md"
+    assert server.remember("Second Vault", "Second vault fact.") == (
+        "Saved to raw/second-vault.md"
+    )
 
-    assert (other / "resume.md").exists()
-    assert not (temp_vault / "resume.md").exists()
+    assert (other / "raw" / "second-vault.md").exists()
+    assert not (temp_vault / "raw" / "second-vault.md").exists()

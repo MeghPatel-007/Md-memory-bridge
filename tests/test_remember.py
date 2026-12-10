@@ -1,73 +1,83 @@
-"""remember: topic routing, date-free content, log line, and index catalog."""
+"""remember: one free-form session file in raw/, header, index, log, immutability."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
-import pytest
-
 from conftest import LOG_LINE, current_year
 
 
-def test_resume_topic_writes_content_verbatim(server, temp_vault: Path) -> None:
-    content = "Led a database migration in 2025."
-    assert server.remember("career", content) == "Saved to resume.md"
+def test_remember_writes_raw_session_file(server, temp_vault: Path) -> None:
+    result = server.remember("Create Remember Skill", "Built the session capture flow.", "ses_123")
+    assert result == "Saved to raw/create-remember-skill.md"
 
-    note = (temp_vault / "resume.md").read_text(encoding="utf-8")
-    assert note.startswith("# resume\n")
-    assert content in note
+    note = (temp_vault / "raw" / "create-remember-skill.md").read_text(encoding="utf-8")
+    assert note.startswith("# Create Remember Skill\n")
+    assert "Session ID: ses_123" in note
+    assert "Built the session capture flow." in note
     assert current_year() not in note
 
 
-def test_custom_topic_writes_topic_folder(server, temp_vault: Path) -> None:
-    assert server.remember("os", "Processes share the CPU.") == "Saved to os/os.md"
+def test_remember_body_is_free_form(server, temp_vault: Path) -> None:
+    server.remember("Ideas", "## Anything\ntext without a fixed schema")
+    note = (temp_vault / "raw" / "ideas.md").read_text(encoding="utf-8")
+    assert "## Anything" in note
+    assert "text without a fixed schema" in note
 
-    note = (temp_vault / "os" / "os.md").read_text(encoding="utf-8")
-    assert note.startswith("# os\n")
-    assert "Processes share the CPU." in note
+
+def test_remember_never_overwrites(server, temp_vault: Path) -> None:
+    server.remember("Same Title", "First.")
+    assert server.remember("Same Title", "Second.") == "Saved to raw/same-title-2.md"
+
+    first = (temp_vault / "raw" / "same-title.md").read_text(encoding="utf-8")
+    second = (temp_vault / "raw" / "same-title-2.md").read_text(encoding="utf-8")
+    assert "First." in first and "Second." not in first
+    assert "Second." in second
 
 
-def test_log_gains_one_dated_line_with_topic_and_path(server, temp_vault: Path) -> None:
-    server.remember("os", "Processes share the CPU.")
+def test_session_id_is_optional(server, temp_vault: Path) -> None:
+    server.remember("No Id", "Body.")
+    note = (temp_vault / "raw" / "no-id.md").read_text(encoding="utf-8")
+    assert "Session ID:" not in note
+
+
+def test_slug_strips_unsafe_characters(server, temp_vault: Path) -> None:
+    assert server.remember("../Evil Title!!", "x") == "Saved to raw/evil-title.md"
+
+
+def test_log_gains_one_dated_line(server, temp_vault: Path) -> None:
+    server.remember("Create Remember Skill", "Body.")
 
     lines = (temp_vault / "log.md").read_text(encoding="utf-8").splitlines()
     assert len(lines) == 1
     match = LOG_LINE.match(lines[0])
     assert match
-    assert match.group(1) == "os"
-    assert match.group(2) == "os/os.md"
+    assert match.group(1) == "Create Remember Skill"
+    assert match.group(2) == "raw/create-remember-skill.md"
 
 
-def test_index_lists_each_page_once(server, temp_vault: Path) -> None:
-    server.remember("resume", "First fact.")
-    server.remember("resume", "Second fact.")
-    server.remember("os", "Third fact.")
+def test_index_lists_each_session_once(server, temp_vault: Path) -> None:
+    server.remember("Alpha", "First summary.")
+    server.remember("Beta", "Second summary.")
 
     index = (temp_vault / "index.md").read_text(encoding="utf-8")
     entries = [line for line in index.splitlines() if line.startswith("- [[")]
 
     assert len(entries) == 2
-    assert sum("[[resume]]" in line for line in entries) == 1
-    assert sum("[[os/os]]" in line for line in entries) == 1
-    assert "[[resume]]" in index
-    assert "[[os/os]]" in index
-    assert next(line for line in entries if "[[resume]]" in line).endswith("Second fact.")
-    assert "Third fact." in index
+    assert sum("[[raw/alpha]]" in line for line in entries) == 1
+    assert sum("[[raw/beta]]" in line for line in entries) == 1
+    assert next(line for line in entries if "[[raw/alpha]]" in line).endswith("First summary.")
     assert "index.md" not in index
     assert "log.md" not in index
 
 
-def test_index_preserves_existing_wikilink(server, temp_vault: Path) -> None:
-    (temp_vault / "index.md").write_text("# index\n- [[resume]] — Existing summary.\n", encoding="utf-8")
+def test_index_reuses_existing_wikilink(server, temp_vault: Path) -> None:
+    (temp_vault / "index.md").write_text(
+        "# index\n- [[raw/alpha]] — Old summary.\n", encoding="utf-8"
+    )
 
-    server.remember("resume", "New fact.")
+    server.remember("Alpha", "New summary.")
 
     index = (temp_vault / "index.md").read_text(encoding="utf-8")
-    assert index.count("[[resume]]") == 1
-    assert "New fact." in index
-
-
-@pytest.mark.parametrize("rel_path", ["index.md", "log.md"])
-def test_remember_rejects_reserved_files(server, rel_path: str) -> None:
-    with pytest.raises(ValueError, match="reserved"):
-        server.remember("custom", "content", rel_path=rel_path)
+    assert index.count("[[raw/alpha]]") == 1
+    assert "New summary." in index
