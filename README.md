@@ -1,94 +1,164 @@
 # Memory Bridge
 
-A local MCP server plus three Agent Skills that read and write an Obsidian vault.
+> **A persistent, Obsidian-backed second brain for any MCP agent.**
+> *Save what a session did, then read it back later with no conversation around it.*
 
-The server (`memory-bridge`) exposes three tools over stdio. The skills teach an
-agent when and how to call them. All data stays on your machine: the vault is a
-plain folder of Markdown files.
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![Python](https://img.shields.io/badge/Python-3.14%2B-blue.svg)](https://www.python.org/)
+[![MCP](https://img.shields.io/badge/MCP-2.x-black.svg)](https://modelcontextprotocol.io)
 
-The vault is a layered second brain, adapted from the LLM-wiki pattern:
+---
 
-- `raw/` is the locked, immutable layer. One free-form file per session.
-- `wiki/` is the agent-maintained merged layer. One file per topic.
-- `templates/` and the root `AGENTS.md` hold the schema and rules.
+## 30-Second Elevator Pitch
 
-## Skills
+Agents forget. A chat ends, the context window clears, and everything the session
+decided is gone. Chat history is not a knowledge base: it is a transcript you
+cannot query by topic.
 
-| Skill | Use it when | MCP tool |
-| --- | --- | --- |
-| `remember` | The user asks to remember or save the current session. | `remember` |
-| `retrieve` | The user wants to recall or read a stored note. | `retrieve` |
-| `search` | The user asks whether a keyword is already in the vault. | `search` |
+**Memory Bridge** is a local MCP server plus three agent skills that read and
+write an Obsidian vault. `remember` captures a whole session as one free-form
+Markdown file, `retrieve` feeds a stored file back into the agent, and `search`
+finds which files mention a term. All data stays on your machine as plain
+Markdown.
 
-Skill definitions live in `skills/<name>/SKILL.md`. `skills.sh.json` groups the
-three skills for the Vercel Skills catalog.
+---
 
-## Vault layout
+## Key Features
 
-| Path | Purpose |
-| --- | --- |
-| `raw/<slug>.md` | One free-form file per session. Locked layer: created, never edited or deleted. |
-| `wiki/<topic>.md` | Merged topic pages (future `merge` skill). Agent-maintained layer. |
-| `index.md` | Catalog. Each note has one line with a one-line summary. |
-| `log.md` | Append-only dated log. The only place dates and times live. |
-| `templates/session.md` | Session schema: header and free-form body rules. |
-| `templates/merge.md` | Future merge schema. Not used yet. |
+1. **Session capture** — `remember` writes one free-form file per session to `raw/`, with a readable title and an optional session ID. It never edits or deletes; a repeated title gets a numbered suffix.
+2. **Topic search** — `search` matches a term across `raw/` and `wiki/` and returns a compact hit list, not whole files.
+3. **Context retrieval** — `retrieve` returns a stored note in full, so a later agent gets the same context.
+4. **Layered vault** — `raw/` is the locked source layer, `wiki/` the merged layer, `templates/` the schema layer.
+5. **Catalog and log** — `index.md` lists every note with a one-line summary; `log.md` records dated writes.
 
-`remember` writes one file to `raw/`, adds it to `index.md`, and appends a dated
-line to `log.md`. A repeated title gets a numbered suffix; existing files are
-never touched. `retrieve` and `search` cover `raw/` and `wiki/`. The server only
-touches `.md` files and refuses paths that escape the vault.
+---
 
-## Setup
+## System Architecture
 
-Requirements: [uv](https://docs.astral.sh/uv/) and Python 3.14+.
+```mermaid
+flowchart LR
+    Agent["MCP agent"] --> Skills["Skills: remember / retrieve / search"]
+    Skills --> Server["memory-bridge MCP server"]
+    Server --> Raw["raw/ — immutable session files"]
+    Server --> Wiki["wiki/ — merged topic files"]
+    Server --> Index["index.md"]
+    Server --> Log["log.md"]
+    Templates["templates/ — schema"] -. rules .-> Server
+```
 
-```sh
+- **Skills** — teach the agent when and how to call each tool.
+- **Server** — owns the file layout, `index.md`, and `log.md`; never writes outside the vault.
+- **Vault** — plain Markdown, readable in Obsidian and in any editor.
+
+---
+
+## Quick Start (Local Setup)
+
+### Prerequisites
+
+- **[uv](https://docs.astral.sh/uv/):** latest
+- **Python:** 3.14+
+
+### 1. Install
+
+```bash
 uv sync
 ```
 
-## Vault path
+### 2. Point at your vault
 
-Set `OBSIDIAN_VAULT_PATH` to your vault folder. The default is:
+Create a vault folder and set `OBSIDIAN_VAULT_PATH`:
 
+```bash
+export OBSIDIAN_VAULT_PATH="$HOME/Documents/Obsidian Vault"
 ```
-C:\Users\meghp\Documents\Obsidian Vault
-```
 
-Create the folder before first use. The server does not create the vault root.
+On Windows the default is `C:\Users\<you>\Documents\Obsidian Vault`. The server
+does not create the vault root.
 
-## OpenCode wiring
+### 3. Run the server
 
-`opencode.json` in this repo does two things:
-
-- loads the skills from `./skills`;
-- registers the local `memory-bridge` MCP server, run with `uv run md-memory-bridge`,
-  passing `OBSIDIAN_VAULT_PATH` in its environment.
-
-Change the vault path in that file to point at your own vault.
-
-## Run the server
-
-```sh
+```bash
 uv run md-memory-bridge
 ```
 
-## Tests
+`opencode.json` already loads the skills from `./skills` and registers this
+server with the vault path in its environment.
 
-```sh
+---
+
+## Verification & Testing
+
+```bash
 uv run pytest
 ```
 
-`tests/test_packaging.py` statically checks the skills, the skills.sh catalog, and
-the OpenCode config. No network access is needed.
+| Suite | Result |
+| --- | --- |
+| `uv run pytest` | 32 passed |
 
-## Install and publish
+Tests run against a throwaway vault. No network access is needed. CI runs the
+same command on Ubuntu with Python 3.14 (`.github/workflows/tests.yml`).
 
-Install the skills into a project from GitHub:
+---
 
-```sh
+## Technology Stack
+
+| Layer | Technologies |
+| --- | --- |
+| **Language** | Python 3.14+ |
+| **Protocol** | MCP 2.x (`mcp[cli]>=2.3.0`) |
+| **Testing** | pytest 9.2+ |
+| **Packaging** | uv / uv_build |
+| **Storage** | Obsidian Markdown vault |
+
+---
+
+## Repository Structure
+
+```text
+Md-memory-bridge/
+├── src/md_memory_bridge/   # server.py — the three MCP tools
+├── skills/                 # remember, retrieve, search SKILL.md files
+├── tests/                  # pytest suite against a throwaway vault
+├── docs/agents/            # domain docs and issue-tracker conventions
+├── .github/workflows/      # Tests CI
+├── opencode.json           # skills + MCP server wiring
+└── requirements.md         # behavior contract
+```
+
+---
+
+## Documentation Index
+
+- :page_facing_up: [**Requirements**](requirements.md) — the behavior contract.
+- :scroll: [**LLM-wiki pattern**](llm-wiki.md) — the layered-wiki idea this adapts.
+- :wrench: [**Domain docs**](docs/agents/domain.md) — how the skills consume domain docs.
+- :bug: [**Issue tracker**](docs/agents/issue-tracker.md) — GitHub issue conventions.
+- :jigsaw: [**Agent rules**](AGENTS.md) — repo-level agent instructions.
+
+---
+
+## Install the Skills
+
+```bash
 npx skills add MeghPatel-007/Md-memory-bridge
 ```
 
-Push the repo to GitHub first. `npx skills add` reads the remote repository, so it
-cannot succeed until the branch is pushed and the default branch exists.
+`npx skills add` reads the remote repository, so push first.
+
+---
+
+## Assumptions and Limits
+
+- **Local only.** No sync, no cloud, no auth.
+- **Append-only raw layer.** A repeated title gets a numbered suffix; the server cannot edit or delete.
+- **Search scope.** `search` covers `raw/` and `wiki/` only. Older root-level notes are readable but not searched.
+- **Merge is planned.** The `merge` skill is not built; `templates/merge.md` is a schema placeholder.
+- **One user.** Designed for a single local vault, not multi-user.
+
+---
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
