@@ -151,3 +151,24 @@ def test_bundled_assets_match_repo_copies() -> None:
         assert (assets / "templates" / name).read_bytes() == (
             ROOT / "templates" / name
         ).read_bytes()
+
+
+def test_npm_wrapper_packaging() -> None:
+    wrapper = ROOT / "npm-wrapper"
+    data = json.loads((wrapper / "package.json").read_text(encoding="utf-8"))
+    assert data["name"] == "md-memory-bridge"
+    assert data["bin"]["md-memory-bridge"] == "bin/md-memory-bridge.js"
+
+    pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    py_version = re.search(r'^version = "([^"]+)"', pyproject, re.MULTILINE)
+    assert py_version and data["version"] == py_version.group(1)
+
+    launcher = (wrapper / "bin" / "md-memory-bridge.js").read_text(encoding="utf-8")
+    for needle in (
+        "uvx",
+        "Download and install uv",
+        "Use Python/pip instead",
+        "MD_MEMORY_BRIDGE_LAUNCHER",
+        ">= 3.14",
+    ):
+        assert needle in launcher, f"launcher missing {needle!r}"
