@@ -141,6 +141,7 @@ def cmd_install(args: argparse.Namespace) -> int:
         server_entry["cwd"] = "."
 
     config.setdefault("mcp", {}).setdefault("servers", {})["memory-bridge"] = server_entry
+    config_path.parent.mkdir(parents=True, exist_ok=True)
     config_path.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
 
     written_templates = _copy_templates(vault)
@@ -178,6 +179,7 @@ def cmd_uninstall(args: argparse.Namespace) -> int:
         if "memory-bridge" in servers:
             del servers["memory-bridge"]
             removed_entry = True
+        config_path.parent.mkdir(parents=True, exist_ok=True)
         config_path.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
 
     print("Uninstall complete.")
