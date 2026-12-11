@@ -13,6 +13,7 @@ import json
 import os
 import shutil
 import sys
+from importlib.resources import files
 from pathlib import Path
 
 SKILL_NAMES = ("remember", "retrieve", "search")
@@ -49,26 +50,68 @@ def _repo_root() -> Path:
     return Path(__file__).resolve().parents[2]
 
 
+def _bundled(rel: str):
+    """Bundled asset path inside the package, or None outside a wheel checkout.
+
+    Skills and templates ship inside the wheel under assets/, so the installer
+    works when run via uvx from the published package, not only in a repo clone.
+    The repo-root copy is the fallback for source checkouts.
+    """
+    root = files("md_memory_bridge") / "assets"
+    node = root
+    for part in rel.split("/"):
+        node = node / part
+    return node if node.is_file() else None
+
+
+def _bundled_walk(rel: str):
+    """Yield (relative posix path, traversable) for every bundled file."""
+    root = files("md_memory_bridge") / "assets" / rel
+    if not root.is_dir():
+        return
+    stack = [(root, "")]
+    while stack:
+        node, prefix = stack.pop()
+        for child in node.iterdir():
+            child_rel = f"{prefix}/{child.name}" if prefix else child.name
+            if child.is_dir():
+                stack.append((child, child_rel))
+            else:
+                yield child_rel, child
+
+
 def _copy_skills(scope: str, cwd: Path) -> list[Path]:
-    src_skills = _repo_root() / "skills"
     written = []
     for name in SKILL_NAMES:
-        src = src_skills / name / "SKILL.md"
         if scope == "global":
             dst = Path.home() / ".agents" / "skills" / name / "SKILL.md"
         else:
             dst = cwd / "skills" / name / "SKILL.md"
         dst.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(src, dst)
+        bundled = _bundled(f"skills/{name}/SKILL.md")
+        if bundled is not None:
+            dst.write_bytes(bundled.read_bytes())
+        else:
+            shutil.copy2(_repo_root() / "skills" / name / "SKILL.md", dst)
         written.append(dst)
     return written
 
 
 def _copy_templates(vault: Path) -> list[Path]:
-    src_templates = _repo_root() / "templates"
     dst_dir = vault / "templates"
     dst_dir.mkdir(parents=True, exist_ok=True)
     written = []
+    bundled = list(_bundled_walk("templates"))
+    if bundled:
+        for rel, src in bundled:
+            dst = dst_dir / rel
+            if dst.exists():
+                continue
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.write_bytes(src.read_bytes())
+            written.append(dst)
+        return written
+    src_templates = _repo_root() / "templates"
     for src in src_templates.rglob("*"):
         if src.is_file():
             rel = src.relative_to(src_templates)
