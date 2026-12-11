@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import Image from "next/image";
 
 const GITHUB_URL = "https://github.com/MeghPatel-007/Md-memory-bridge";
@@ -53,9 +53,20 @@ const STEPS = [
   },
 ];
 
-function Eyebrow({ children }: { children: React.ReactNode }) {
+function Eyebrow({
+  children,
+  className = "",
+  style,
+}: {
+  children: React.ReactNode;
+  className?: string;
+  style?: CSSProperties;
+}) {
   return (
-    <span className="inline-flex w-fit rounded-full border border-ink px-2.5 py-1 font-mono text-[11px] font-bold tracking-wide text-ink">
+    <span
+      style={style}
+      className={`inline-flex w-fit rounded-full border border-ink px-2.5 py-1 font-mono text-[11px] font-bold tracking-wide text-ink ${className}`}
+    >
       {children}
     </span>
   );
@@ -76,8 +87,46 @@ export default function Home() {
   const [runner, setRunner] = useState<RunnerId>("uvx");
   const [client, setClient] = useState<(typeof CLIENTS)[number]>("OpenCode");
   const [copied, setCopied] = useState<"runner" | "config" | null>(null);
+  const [cmdVisible, setCmdVisible] = useState(true);
+  const switchToken = useRef(0);
 
   const activeCommand = RUNNERS.find((r) => r.id === runner)?.command ?? "";
+
+  // Runner switch: fade out, swap command, fade in. Transitions retarget on
+  // rapid clicks (token cancels stale swaps), unlike keyframe restarts.
+  function selectRunner(id: RunnerId) {
+    if (id === runner) return;
+    const token = ++switchToken.current;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    setCmdVisible(false);
+    window.setTimeout(() => {
+      if (switchToken.current !== token) return;
+      setRunner(id);
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          if (switchToken.current === token) setCmdVisible(true);
+        }),
+      );
+    }, reduced ? 0 : 120);
+  }
+
+  // One-shot scroll reveals for below-fold sections.
+  useEffect(() => {
+    const targets = document.querySelectorAll<HTMLElement>("[data-reveal]");
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("revealed");
+            observer.unobserve(entry.target);
+          }
+        }
+      },
+      { threshold: 0.15 },
+    );
+    targets.forEach((t) => observer.observe(t));
+    return () => observer.disconnect();
+  }, []);
 
   async function copy(text: string, which: "runner" | "config") {
     try {
@@ -96,7 +145,7 @@ export default function Home() {
         <div className="mx-auto flex h-16 w-full max-w-[1440px] items-center justify-between px-6 lg:px-12">
           <div className="flex items-center gap-2.5">
             <Image src="/brain.png" alt="" width={28} height={28} />
-            <span className="font-mono text-sm font-bold">MB Memory Bridge</span>
+            <span className="font-mono text-sm font-bold">MD Memory Bridge</span>
             <span className="rounded-full border border-ink px-2 py-0.5 font-mono text-[11px]">
               v0.2.1
             </span>
@@ -122,25 +171,39 @@ export default function Home() {
         {/* HERO */}
         <section className="mx-auto grid w-full max-w-[1440px] items-center gap-14 px-6 py-14 lg:grid-cols-[55%_45%] lg:px-[120px] lg:py-[72px]">
           <div className="flex flex-col gap-6">
-            <Eyebrow>[ MCP SERVER • LOCAL STDIO • ZERO CLOUD ]</Eyebrow>
-            <h1 className="font-display text-[38px] font-bold leading-[1.04] tracking-[-0.035em] lg:text-[56px]">
+            <Eyebrow
+              className="hero-in"
+              style={{ "--rise": "0px", "--d": "0ms" } as CSSProperties}
+            >
+              [ MCP SERVER • LOCAL STDIO • ZERO CLOUD ]
+            </Eyebrow>
+            <h1
+              className="hero-in font-display text-[38px] font-bold leading-[1.04] tracking-[-0.035em] lg:text-[56px]"
+              style={{ "--rise": "10px", "--d": "0ms" } as CSSProperties}
+            >
               Give your AI agents a persistent Markdown brain.
             </h1>
-            <p className="text-lg leading-[1.6] text-ink-2">
+            <p
+              className="hero-in text-lg leading-[1.6] text-ink-2"
+              style={{ "--rise": "6px", "--d": "70ms" } as CSSProperties}
+            >
               Capture every coding session into a local Obsidian vault. Search
               it, recall it, cite it — in OpenCode, Claude Code, Cursor, or any
               MCP client. 100% on your own filesystem.
             </p>
 
-            <div className="hard-shadow rounded border border-ink bg-ink text-paper">
+            <div
+              className="hero-in hard-shadow rounded border border-ink bg-ink text-paper"
+              style={{ "--rise": "6px", "--d": "130ms" } as CSSProperties}
+            >
               <div className="flex flex-wrap gap-2 px-3.5 py-2.5" role="tablist" aria-label="Runner">
                 {RUNNERS.map((r) => (
                   <button
                     key={r.id}
                     role="tab"
                     aria-selected={runner === r.id}
-                    onClick={() => setRunner(r.id)}
-                    className={`rounded-full border border-paper px-2.5 py-1 font-mono text-xs font-bold ${
+                    onClick={() => selectRunner(r.id)}
+                    className={`tab-pill rounded-full border border-paper px-2.5 py-1 font-mono text-xs font-bold ${
                       runner === r.id
                         ? "bg-paper text-ink"
                         : "bg-ink text-paper hover:bg-[#1a1a1a]"
@@ -151,17 +214,24 @@ export default function Home() {
                 ))}
               </div>
               <div className="flex items-center justify-between gap-3 border-t border-hairline px-4 py-3.5">
-                <code className="break-all font-mono text-sm font-bold">$ {activeCommand}</code>
+                <code className="break-all font-mono text-sm font-bold">
+                  <span className={`cmd-swap ${cmdVisible ? "" : "cmd-swap-out"}`}>
+                    $ {activeCommand}
+                  </span>
+                </code>
                 <button
                   onClick={() => copy(activeCommand, "runner")}
-                  className="shrink-0 rounded-sm border border-paper px-2.5 py-1 font-mono text-[11px] font-bold hover:bg-paper hover:text-ink"
+                  className="pressable shrink-0 rounded-sm border border-paper px-2.5 py-1 font-mono text-[11px] font-bold hover:bg-paper hover:text-ink"
                 >
                   {copied === "runner" ? "COPIED" : "COPY"}
                 </button>
               </div>
             </div>
 
-            <div className="flex flex-wrap gap-3.5">
+            <div
+              className="hero-in flex flex-wrap gap-3.5"
+              style={{ "--rise": "6px", "--d": "190ms" } as CSSProperties}
+            >
               <a
                 href={GLAMA_URL}
                 target="_blank"
@@ -181,7 +251,10 @@ export default function Home() {
             </div>
           </div>
 
-          <div className="halftone-dots border border-dashed border-hairline p-7">
+          <div
+            className="hero-in halftone-dots border border-dashed border-hairline p-7"
+            style={{ "--rise": "0px", "--d": "40ms" } as CSSProperties}
+          >
             <div className="motion-safe:transition-transform motion-safe:duration-200 motion-safe:hover:-translate-y-1 motion-safe:hover:-rotate-1 border border-hairline bg-paper p-2.5 shadow-[0_8px_24px_rgba(0,0,0,0.08)]">
               <Image
                 src="/brain.png"
@@ -203,7 +276,7 @@ export default function Home() {
         {/* PIPELINE */}
         <section id="workflow" className="mx-auto flex w-full max-w-[1440px] flex-col gap-7 px-6 py-16 lg:px-[120px]">
           <SectionHead eyebrow="[ WORKFLOW ]" title="How it works" />
-          <div className="flex flex-col items-stretch gap-4 lg:flex-row lg:items-center">
+          <div data-reveal className="flex flex-col items-stretch gap-4 lg:flex-row lg:items-center">
             {STEPS.map((s, i) => (
               <div key={s.num} className="contents">
                 <article className="flex flex-1 flex-col gap-3 rounded border-[1.5px] border-ink bg-paper px-[22px] py-[22px]">
@@ -222,7 +295,7 @@ export default function Home() {
         {/* BENTO */}
         <section id="architecture" className="mx-auto flex w-full max-w-[1440px] flex-col gap-7 px-6 py-16 lg:px-[120px]">
           <SectionHead eyebrow="[ ARCHITECTURE ]" title="Core architecture" />
-          <div className="grid gap-4 lg:grid-cols-[5fr_4fr]">
+          <div data-reveal className="grid gap-4 lg:grid-cols-[5fr_4fr]">
             <article className="flex flex-col gap-4 rounded border-[1.5px] border-ink bg-paper px-6 py-6">
               <h3 className="font-display text-xl font-bold">Live vault &amp; stdio inspector</h3>
               <div className="grid gap-3.5 sm:grid-cols-2">
@@ -274,7 +347,7 @@ export default function Home() {
         {/* CONFIG */}
         <section id="quickstart" className="mx-auto flex w-full max-w-[1440px] flex-col gap-6 px-6 py-16 lg:px-[120px]">
           <SectionHead eyebrow="[ QUICKSTART ]" title="Drop-in MCP config" />
-          <div className="hard-shadow flex flex-col gap-[18px] rounded border border-ink bg-ink px-7 py-[26px] text-paper">
+          <div data-reveal className="hard-shadow flex flex-col gap-[18px] rounded border border-ink bg-ink px-7 py-[26px] text-paper">
             <div className="flex flex-wrap gap-2" role="tablist" aria-label="MCP client">
               {CLIENTS.map((c) => (
                 <button
@@ -282,7 +355,7 @@ export default function Home() {
                   role="tab"
                   aria-selected={client === c}
                   onClick={() => setClient(c)}
-                  className={`rounded-full border border-paper px-3 py-1 font-mono text-xs font-bold ${
+                  className={`tab-pill rounded-full border border-paper px-3 py-1 font-mono text-xs font-bold ${
                     client === c ? "bg-paper text-ink" : "bg-ink text-paper hover:bg-[#1a1a1a]"
                   }`}
                 >
@@ -296,7 +369,7 @@ export default function Home() {
             <div className="flex items-center gap-[18px]">
               <button
                 onClick={() => copy(MCP_CONFIG, "config")}
-                className="rounded-sm border border-paper px-3.5 py-2 font-mono text-xs font-bold hover:bg-paper hover:text-ink"
+                className="pressable rounded-sm border border-paper px-3.5 py-2 font-mono text-xs font-bold hover:bg-paper hover:text-ink"
               >
                 {copied === "config" ? "COPIED" : "COPY JSON"}
               </button>

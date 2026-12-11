@@ -8,6 +8,7 @@
   --ink-2: #4a4a4a;
   --muted: #7a7a7a;
   --hairline: #d4d4d4;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 @theme inline {
@@ -42,20 +43,123 @@ body {
   box-shadow: 3px 3px 0 var(--ink);
 }
 
+/* Tactile press: hover settles in, active presses fully down. */
 .hard-shadow-press {
   box-shadow: 3px 3px 0 var(--ink);
-  transition: transform 120ms ease, box-shadow 120ms ease;
+  transition:
+    transform 140ms var(--ease-out),
+    box-shadow 140ms var(--ease-out);
 }
 
-@media (hover: hover) {
+.hard-shadow-press:active {
+  transform: translate(3px, 3px);
+  box-shadow: 0 0 0 var(--ink);
+}
+
+@media (hover: hover) and (pointer: fine) {
   .hard-shadow-press:hover {
     transform: translate(2px, 2px);
     box-shadow: 1px 1px 0 var(--ink);
   }
 }
 
+/* Small press feedback for copy buttons. */
+.pressable {
+  transition:
+    transform 140ms var(--ease-out),
+    background-color 140ms var(--ease-out),
+    color 140ms var(--ease-out);
+}
+
+.pressable:active {
+  transform: translateY(1px) scale(0.98);
+}
+
+/* Tab pills: color state change, transition retargets on rapid clicks. */
+.tab-pill {
+  transition:
+    background-color 160ms var(--ease-out),
+    color 160ms var(--ease-out);
+}
+
+/* Runner command swap: fade out, swap text, fade in (JS-driven). */
+.cmd-swap {
+  display: inline-block;
+  transition:
+    opacity 160ms var(--ease-out),
+    transform 160ms var(--ease-out);
+}
+
+.cmd-swap-out {
+  opacity: 0;
+  transform: translateY(4px);
+}
+
+/* Hero entrance: one-shot, staggered via --d, lead travels furthest. */
+.hero-in {
+  animation: hero-in 320ms var(--ease-out) both;
+  animation-delay: var(--d, 0ms);
+}
+
+@keyframes hero-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--rise, 8px));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes hero-in-rm {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Scroll reveal: one-shot, JS adds .revealed via IntersectionObserver. */
+[data-reveal] {
+  opacity: 0;
+  transform: translateY(12px);
+  transition:
+    opacity 350ms var(--ease-out),
+    transform 350ms var(--ease-out);
+}
+
+[data-reveal].revealed {
+  opacity: 1;
+  transform: translateY(0);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .hard-shadow-press {
-    transition: none;
+    transition: box-shadow 140ms var(--ease-out);
+  }
+
+  .hard-shadow-press:active,
+  .pressable:active {
+    transform: none;
+  }
+
+  .hero-in {
+    animation-name: hero-in-rm;
+    animation-duration: 200ms;
+  }
+
+  [data-reveal] {
+    transform: none;
+    transition: opacity 200ms var(--ease-out);
+  }
+
+  .cmd-swap {
+    transition: opacity 120ms var(--ease-out);
+  }
+
+  .cmd-swap-out {
+    transform: none;
   }
 }
