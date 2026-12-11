@@ -172,3 +172,23 @@ def test_npm_wrapper_packaging() -> None:
         ">= 3.14",
     ):
         assert needle in launcher, f"launcher missing {needle!r}"
+
+
+def test_server_json_registry_manifest() -> None:
+    manifest = json.loads((ROOT / "server.json").read_text(encoding="utf-8"))
+    assert re.fullmatch(r"[a-zA-Z0-9.-]+/[a-zA-Z0-9._-]+", manifest["name"])
+    assert 1 <= len(manifest["description"]) <= 100
+
+    pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    py_version = re.search(r'^version = "([^"]+)"', pyproject, re.MULTILINE)
+    assert py_version and manifest["version"] == py_version.group(1)
+
+    packages = {p["registryType"]: p for p in manifest["packages"]}
+    assert set(packages) == {"pypi", "npm"}
+    for package in packages.values():
+        assert package["identifier"] == "md-memory-bridge"
+        assert package["transport"] == {"type": "stdio"}
+        env = {e["name"]: e for e in package["environmentVariables"]}
+        assert env["OBSIDIAN_VAULT_PATH"]["isRequired"] is True
+
+    assert manifest["repository"]["source"] == "github"

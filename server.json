@@ -1,0 +1,50 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.meghpatel-007/md-memory-bridge",
+  "title": "Memory Bridge",
+  "description": "Local Obsidian-backed memory for MCP agents: session capture, search, and retrieval.",
+  "version": "0.2.1",
+  "websiteUrl": "https://github.com/MeghPatel-007/Md-memory-bridge",
+  "repository": {
+    "url": "https://github.com/MeghPatel-007/Md-memory-bridge",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "md-memory-bridge",
+      "version": "0.2.1",
+      "runtimeHint": "uvx",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "OBSIDIAN_VAULT_PATH",
+          "description": "Absolute path to your Obsidian vault folder",
+          "isRequired": true,
+          "isSecret": false,
+          "format": "filepath"
+        }
+      ]
+    },
+    {
+      "registryType": "npm",
+      "identifier": "md-memory-bridge",
+      "version": "0.2.1",
+      "runtimeHint": "npx",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "OBSIDIAN_VAULT_PATH",
+          "description": "Absolute path to your Obsidian vault folder",
+          "isRequired": true,
+          "isSecret": false,
+          "format": "filepath"
+        }
+      ]
+    }
+  ]
+}
