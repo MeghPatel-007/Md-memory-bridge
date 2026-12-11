@@ -95,3 +95,18 @@ def test_search_ignores_catalog_log_and_templates(server, temp_vault: Path) -> N
     assert server.search("catalog-only") == "no"
     assert server.search("log-only") == "no"
     assert server.search("template-only") == "no"
+
+
+def test_search_finds_term_deep_in_body(server, temp_vault: Path) -> None:
+    body = "# Deep\n\n" + ("filler line\n" * 50) + "needle-in-deep-body\n"
+    _write(temp_vault / "raw" / "deep.md", body)
+
+    result = server.search("needle-in-deep-body")
+
+    assert result.startswith("raw/deep.md")
+
+
+def test_search_multiline_query_matches_across_lines(server, temp_vault: Path) -> None:
+    _write(temp_vault / "raw" / "span.md", "# Span\n\nalpha\nbeta\n")
+
+    assert server.search("alpha\nbeta").startswith("raw/span.md")

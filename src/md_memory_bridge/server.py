@@ -54,9 +54,13 @@ def _relative(vault: Path, target: Path) -> str:
     return target.relative_to(vault).as_posix()
 
 
+SLUG_LIMIT = 100
+
+
 def _slug(text: str) -> str:
     """Turn a readable title into a safe lowercase-kebab file name."""
     slug = re.sub(r"[^a-z0-9]+", "-", text.strip().lower()).strip("-")
+    slug = slug[:SLUG_LIMIT].rstrip("-")
     return slug or "session"
 
 
@@ -141,7 +145,7 @@ def remember(session: str, content: str, session_id: str = "") -> str:
         index.md, and appends a dated entry to log.md.
     """
     vault = _vault_dir()
-    title = session.strip() or "session"
+    title = " ".join(session.split()) or "session"
     slug = _slug(title)
     target = _unique_target(vault, "raw", slug)
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -157,8 +161,13 @@ def remember(session: str, content: str, session_id: str = "") -> str:
         (" ".join(line.split()) for line in body.splitlines() if line.strip()),
         title,
     )
-    _update_index(vault, relative, summary)
-    _append_log(vault, title, relative)
+    try:
+        _update_index(vault, relative, summary)
+        _append_log(vault, title, relative)
+    except (OSError, UnicodeError) as exc:
+        raise RuntimeError(
+            f"Saved to {relative}, but catalog update failed: {exc}"
+        ) from exc
     return f"Saved to {relative}"
 
 
@@ -215,6 +224,41 @@ def _hint(text: str) -> str:
     return ""
 
 
+def _scan(md_file: Path, q: str) -> tuple[bool, str]:
+    """Return (matched, hint) streaming lines instead of loading the whole file.
+
+    Stops early once matched and the hint is settled: a Keywords line inside
+    the first four non-empty lines wins, otherwise the first content line.
+    Multi-line queries fall back to a full-text check.
+    """
+    if "\n" in q:
+        text = md_file.read_text(encoding="utf-8")
+        return q in text.lower(), _hint(text)
+
+    keywords = ""
+    first_content = ""
+    nonempty = 0
+    matched = False
+    with md_file.open(encoding="utf-8") as fh:
+        for raw in fh:
+            line = raw.strip()
+            if line:
+                nonempty += 1
+                if nonempty <= 4 and not keywords and line.lower().startswith("keywords:"):
+                    keywords = line[:HINT_LIMIT]
+                if (
+                    not first_content
+                    and not line.startswith("#")
+                    and not line.lower().startswith("session id:")
+                ):
+                    first_content = " ".join(line.split())[:HINT_LIMIT]
+            if not matched and q in raw.lower():
+                matched = True
+            if matched and (keywords or (first_content and nonempty > 4)):
+                break
+    return matched, keywords or first_content
+
+
 @mcp.tool()
 def search(query: str) -> str:
     """Find which raw/ or wiki/ notes mention a term, cheapest hint first.
@@ -245,11 +289,10 @@ def search(query: str) -> str:
         if not _is_search_target(relative):
             continue
         try:
-            text = md_file.read_text(encoding="utf-8")
-        except OSError:
+            matched, hint = _scan(md_file, q)
+        except (OSError, UnicodeError):
             continue
-        if q in text.lower():
-            hint = _hint(text)
+        if matched:
             hits.append(f"{relative} — {hint}" if hint else relative)
 
     if not hits:

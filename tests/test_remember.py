@@ -81,3 +81,27 @@ def test_index_reuses_existing_wikilink(server, temp_vault: Path) -> None:
     index = (temp_vault / "index.md").read_text(encoding="utf-8")
     assert index.count("[[raw/alpha]]") == 1
     assert "New summary." in index
+
+
+def test_long_title_slug_is_truncated(server, temp_vault: Path) -> None:
+    result = server.remember("word " * 80, "Body.")
+    slug = result.removeprefix("Saved to raw/").removesuffix(".md")
+    assert len(slug) <= 100
+    assert (temp_vault / "raw" / f"{slug}.md").is_file()
+
+
+def test_title_whitespace_is_collapsed(server, temp_vault: Path) -> None:
+    server.remember("Multi\nLine   Title", "Body.")
+    note = (temp_vault / "raw" / "multi-line-title.md").read_text(encoding="utf-8")
+    assert note.startswith("# Multi Line Title\n")
+
+
+def test_catalog_failure_still_reports_saved_path(server, temp_vault: Path) -> None:
+    import pytest
+
+    (temp_vault / "log.md").mkdir()  # log append must fail after the note is written
+
+    with pytest.raises(RuntimeError, match=r"Saved to raw/blocked-log\.md"):
+        server.remember("Blocked Log", "Body.")
+
+    assert (temp_vault / "raw" / "blocked-log.md").is_file()
