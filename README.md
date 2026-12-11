@@ -22,7 +22,9 @@ Markdown file, `retrieve` feeds a stored file back into the agent, and `search`
 finds which files mention a term. All data stays on your machine as plain
 Markdown.
 
-![MB Memory Bridge launch video](brag-output/brag.mp4)
+![MB Memory Bridge launch video](brag-output/brag.gif)
+
+▶ [Watch the launch video (MP4, with sound)](brag-output/brag.mp4)
 
 ---
 
