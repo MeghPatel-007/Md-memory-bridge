@@ -1,0 +1,45 @@
+{
+  "name": "md-memory-bridge",
+  "version": "0.2.1",
+  "description": "Thin npx/bunx launcher for the Python md-memory-bridge MCP server (Obsidian-backed memory for agents).",
+  "license": "MIT",
+  "author": {
+    "name": "Megh Patel",
+    "email": "meghpatel0009@gmail.com"
+  },
+  "homepage": "https://github.com/MeghPatel-007/Md-memory-bridge#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MeghPatel-007/Md-memory-bridge.git"
+  },
+  "bugs": {
+    "url": "https://github.com/MeghPatel-007/Md-memory-bridge/issues"
+  },
+  "bin": {
+    "md-memory-bridge": "bin/md-memory-bridge.js"
+  },
+  "files": [
+    "bin/md-memory-bridge.js",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "obsidian",
+    "memory",
+    "agent",
+    "skills",
+    "uvx",
+    "npx"
+  ],
+  "scripts": {
+    "test": "node --test test/launcher.test.js"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
