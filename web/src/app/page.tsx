@@ -39,12 +39,12 @@ const STEPS = [
   {
     num: "01",
     title: "Scaffold",
-    body: "One command prompts for scope and vault path, copies the skills + templates, and merges the MCP config with a backup — never overwriting your files.",
+    body: "One command prompts for scope and vault path, copies the skills + templates, and merges the MCP config with a backup, never overwriting your files.",
   },
   {
     num: "02",
     title: "Capture",
-    body: "Say remember during a session. The dense record — context, decisions, files, evidence — is written to locked raw/<slug>.md as clean Markdown.",
+    body: "Say remember during a session. The dense record (context, decisions, files, evidence) is written to locked raw/<slug>.md as clean Markdown.",
   },
   {
     num: "03",
@@ -188,7 +188,7 @@ export default function Home() {
               style={{ "--rise": "6px", "--d": "70ms" } as CSSProperties}
             >
               Capture every coding session into a local Obsidian vault. Search
-              it, recall it, cite it — in OpenCode, Claude Code, Cursor, or any
+              it, recall it, cite it in OpenCode, Claude Code, Cursor, or any
               MCP client. 100% on your own filesystem.
             </p>
 
@@ -312,7 +312,7 @@ export default function Home() {
                   <span className="font-bold">tools/call → search</span>
                   <span className="text-halftone">&quot;uvx end to end&quot;</span>
                   <span>→ raw/uvx-test-session.md</span>
-                  <span className="text-halftone">— The uvx end-to-end test…</span>
+                  <span className="text-halftone">The uvx end-to-end test…</span>
                 </div>
               </div>
             </article>
@@ -322,7 +322,7 @@ export default function Home() {
                 <h3 className="font-display text-xl font-bold">Zero-cloud privacy</h3>
                 <p className="text-[15px] leading-[1.55] text-ink-2">
                   No vector database, no OAuth gateway, no telemetry. Your notes
-                  stay plain .md files you own forever — readable in Obsidian,
+                  stay plain .md files you own forever: readable in Obsidian,
                   greppable in your terminal, versionable in git.
                 </p>
               </article>
@@ -330,7 +330,7 @@ export default function Home() {
                 <h3 className="font-display text-xl font-bold">Universal client &amp; runner support</h3>
                 <p className="text-[15px] leading-[1.55] text-ink-2">
                   Works out of the box with OpenCode, Claude Code, Cursor, and
-                  Windsurf — launched via uvx, npx, or bunx.
+                  Windsurf, launched via uvx, npx, or bunx.
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {["uvx", "npx", "bunx", "pip fallback"].map((chip) => (

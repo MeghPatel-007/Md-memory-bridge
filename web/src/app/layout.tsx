@@ -21,7 +21,7 @@ const mono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "MB Memory Bridge — Local-first memory for AI agents",
+  title: "MB Memory Bridge: Local-first memory for AI agents",
   description:
     "An Obsidian-backed MCP server that captures every coding session as Markdown and recalls it in any MCP client. 100% local, zero cloud.",
 };
