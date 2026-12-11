@@ -67,14 +67,19 @@ uv sync
 
 ### 2. Point at your vault
 
-Create a vault folder and set `OBSIDIAN_VAULT_PATH`:
+Create a vault folder, then run the installer; it asks where to keep the vault
+if you do not pass `--vault-path` or set `OBSIDIAN_VAULT_PATH`. The server does
+not create the vault root — create the folder first.
 
 ```bash
-export OBSIDIAN_VAULT_PATH="$HOME/Documents/Obsidian Vault"
+# Project scope: configure just this project (recommended)
+uv run md-memory-bridge install --scope project
+
+# Global scope: available from every project on this machine
+uv run md-memory-bridge install --scope global
 ```
 
-On Windows the default is `C:\Users\<you>\Documents\Obsidian Vault`. The server
-does not create the vault root.
+The installer prompts: "Where do you want to keep this vault?"
 
 ### 3. Run the server
 

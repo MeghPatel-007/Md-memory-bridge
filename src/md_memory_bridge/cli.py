@@ -94,13 +94,6 @@ def _remove_skills(scope: str, cwd: Path) -> list[Path]:
     return removed
 
 
-def _default_vault() -> str:
-    default = r"C:\Users\meghp\Documents\Obsidian Vault"
-    if Path(default).exists():
-        return default
-    return ""
-
-
 def cmd_install(args: argparse.Namespace) -> int:
     scope = args.scope
     cwd = Path.cwd()
@@ -108,7 +101,15 @@ def cmd_install(args: argparse.Namespace) -> int:
     if scope is None:
         scope = "project" if (cwd / "pyproject.toml").exists() else "global"
 
-    vault_path = args.vault_path or os.getenv("OBSIDIAN_VAULT_PATH") or _default_vault()
+    vault_path = args.vault_path or os.getenv("OBSIDIAN_VAULT_PATH")
+    if not vault_path:
+        print("Where do you want to keep this vault?")
+        print("  Example: C:\\Users\\<you>\\Documents\\Obsidian Vault")
+        try:
+            vault_path = input("Vault path: ").strip()
+        except EOFError:
+            print("error: --vault-path or OBSIDIAN_VAULT_PATH is required.")
+            return 1
     if not vault_path:
         print("error: --vault-path or OBSIDIAN_VAULT_PATH is required.")
         return 1
