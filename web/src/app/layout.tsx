@@ -20,10 +20,51 @@ const mono = JetBrains_Mono({
   weight: ["400", "700"],
 });
 
+const SITE_URL = "https://md-memory-bridge-web.vercel.app";
+const TITLE = "MB Memory Bridge: Local-first memory for AI agents";
+const DESCRIPTION =
+  "An Obsidian-backed MCP server that captures every coding session as Markdown and recalls it in any MCP client. 100% local, zero cloud.";
+
 export const metadata: Metadata = {
-  title: "MB Memory Bridge: Local-first memory for AI agents",
-  description:
-    "An Obsidian-backed MCP server that captures every coding session as Markdown and recalls it in any MCP client. 100% local, zero cloud.",
+  metadataBase: new URL(SITE_URL),
+  title: TITLE,
+  description: DESCRIPTION,
+  keywords: [
+    "mcp",
+    "model context protocol",
+    "obsidian",
+    "agent memory",
+    "ai memory",
+    "markdown",
+    "second brain",
+    "opencode",
+    "claude code",
+    "cursor",
+  ],
+  alternates: { canonical: "/" },
+  robots: { index: true, follow: true },
+  openGraph: {
+    type: "website",
+    locale: "en_US",
+    url: "/",
+    siteName: "MB Memory Bridge",
+    title: TITLE,
+    description: DESCRIPTION,
+    images: [
+      {
+        url: "/Landing-page.png",
+        width: 1897,
+        height: 906,
+        alt: "MB Memory Bridge landing page",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: TITLE,
+    description: DESCRIPTION,
+    images: ["/Landing-page.png"],
+  },
   icons: {
     icon: [
       { url: "/favicon_io/favicon-32x32.png", sizes: "32x32", type: "image/png" },

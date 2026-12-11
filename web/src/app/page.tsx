@@ -140,6 +140,25 @@ export default function Home() {
 
   return (
     <div className="flex min-h-full flex-col bg-paper text-ink">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "SoftwareApplication",
+            name: "MB Memory Bridge",
+            description:
+              "Obsidian-backed MCP server that captures coding sessions as Markdown and recalls them in any MCP client. 100% local, zero cloud.",
+            url: "https://md-memory-bridge-web.vercel.app",
+            applicationCategory: "DeveloperApplication",
+            operatingSystem: "Windows, macOS, Linux",
+            softwareVersion: "0.2.1",
+            license: "https://github.com/MeghPatel-007/Md-memory-bridge/blob/main/LICENSE",
+            author: { "@type": "Person", name: "Megh Patel" },
+            offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+          }),
+        }}
+      />
       {/* NAV */}
       <header className="sticky top-0 z-10 border-b border-hairline bg-paper">
         <div className="mx-auto flex h-16 w-full max-w-[1440px] items-center justify-between px-6 lg:px-12">
