@@ -124,9 +124,29 @@ uv run md-memory-bridge uninstall --scope global
 Changed skills are backed up as `SKILL.md.bak` next to the original before
 overwrite.
 
-`uvx md-memory-bridge` works once the package is published to PyPI. Until then
-`uv run --directory <repo> md-memory-bridge` is used, which runs from a local
-checkout with no publish step.
+`uvx md-memory-bridge` runs the published package (uv fetches a compatible
+Python automatically). Inside a repo checkout the installer writes
+`uv run --directory <repo> md-memory-bridge` instead, which needs no publish.
+
+### No uv? Use npx or bunx
+
+The thin Node launcher in `npm-wrapper/` sits on top of the same Python
+package — no rewrite. It tries, in order:
+
+1. `uvx` on PATH → run the PyPI package.
+2. uv missing → asks: download/install uv now (recommended), use Python/pip,
+   or exit.
+3. Python/pip → finds Python ≥ 3.14 and installs into an isolated venv under
+   `~/.cache/md-memory-bridge`.
+
+```bash
+npx md-memory-bridge install
+bunx md-memory-bridge install
+```
+
+Both pass arguments straight through (`install`, `uninstall`, or no args to
+start the MCP server). Scripts can force a path with
+`MD_MEMORY_BRIDGE_LAUNCHER=uv|pip`; non-interactive runs never prompt.
 
 ---
 
@@ -162,6 +182,7 @@ same command on Ubuntu with Python 3.14 (`.github/workflows/tests.yml`).
 ```text
 Md-memory-bridge/
 ├── src/md_memory_bridge/   # server.py — the three MCP tools
+├── npm-wrapper/            # thin npx/bunx launcher over the Python package
 ├── skills/                 # remember, retrieve, search SKILL.md files
 ├── tests/                  # pytest suite against a throwaway vault
 ├── docs/agents/            # domain docs and issue-tracker conventions
