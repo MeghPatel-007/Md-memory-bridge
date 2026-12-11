@@ -192,3 +192,9 @@ def test_server_json_registry_manifest() -> None:
         assert env["OBSIDIAN_VAULT_PATH"]["isRequired"] is True
 
     assert manifest["repository"]["source"] == "github"
+
+
+def test_glama_claim_file() -> None:
+    glama = json.loads((ROOT / "glama.json").read_text(encoding="utf-8"))
+    assert glama["$schema"] == "https://glama.ai/mcp/schemas/server.json"
+    assert glama["maintainers"] == ["MeghPatel-007"]
