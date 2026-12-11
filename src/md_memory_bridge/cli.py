@@ -38,16 +38,47 @@ def _config_path(scope: str, cwd: Path) -> Path:
     return cwd / "opencode.json"
 
 
+def _repo_root() -> Path:
+    return Path(__file__).resolve().parents[2]
+
+
+def _is_repo_checkout(cli_file: Path | None = None) -> bool:
+    """True when running from a source checkout, False for an installed wheel."""
+    here = (cli_file or Path(__file__)).resolve()
+    root = here.parents[2]
+    return (
+        here.parent.parent == root / "src"
+        and (root / "skills").is_dir()
+        and (root / "pyproject.toml").is_file()
+    )
+
+
 def _mcp_command(scope: str, cwd: Path) -> list[str]:
+    # Repo checkout: run the local tree. Installed (uvx) context: the repo path
+    # would point inside an ephemeral uv cache, so resolve by package name.
+    if not _is_repo_checkout():
+        return ["uvx", "md-memory-bridge"]
     if scope == "global":
-        # Absolute path works on this machine without publishing to PyPI.
-        # `uvx md-memory-bridge` works once the package is published.
         return ["uv", "run", "--directory", str(_repo_root()), "md-memory-bridge"]
     return ["uv", "run", "--directory", str(cwd), "md-memory-bridge"]
 
 
-def _repo_root() -> Path:
-    return Path(__file__).resolve().parents[2]
+def _prompt_scope(default: str) -> str:
+    print("Install memory-bridge where?")
+    print("  1) Globally - every project on this machine")
+    print("  2) This project only - skills + config in this folder")
+    while True:
+        try:
+            answer = input(f"Choose [1/2] (default {'1' if default == 'global' else '2'}): ").strip().lower()
+        except EOFError:
+            return default
+        if not answer:
+            return default
+        if answer in ("1", "global", "g"):
+            return "global"
+        if answer in ("2", "project", "p"):
+            return "project"
+        print("Please enter 1 or 2.")
 
 
 def _bundled(rel: str):
@@ -143,11 +174,18 @@ def cmd_install(args: argparse.Namespace) -> int:
 
     if scope is None:
         scope = "project" if (cwd / "pyproject.toml").exists() else "global"
+        if sys.stdin.isatty():
+            scope = _prompt_scope(scope)
 
     vault_path = args.vault_path or os.getenv("OBSIDIAN_VAULT_PATH")
     if not vault_path:
         print("Where do you want to keep this vault?")
-        print("  Example: C:\\Users\\<you>\\Documents\\Obsidian Vault")
+        example = (
+            r"C:\Users\<you>\Documents\Obsidian Vault"
+            if os.name == "nt"
+            else "~/Documents/Obsidian Vault"
+        )
+        print(f"  Example: {example}")
         try:
             vault_path = input("Vault path: ").strip()
         except EOFError:
