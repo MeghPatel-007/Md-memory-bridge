@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 import json
+import os
 
 
 def test_install_writes_skills_and_config(
@@ -11,6 +12,22 @@ def test_install_writes_skills_and_config(
 ) -> None:
     monkeypatch.chdir(tmp_path)
     (tmp_path / "pyproject.toml").write_text('[project]\nname = "x"\nversion = "0.1.0"\n')
+
+    # Isolate the install target home; keep uv caches pointed at the real ones
+    # so the inner `uv run` subprocess does not re-download everything.
+    fake_home = tmp_path / "home"
+    fake_home.mkdir()
+    orig_home = Path.home()
+    monkeypatch.setenv("HOME", str(fake_home))
+    monkeypatch.setenv("USERPROFILE", str(fake_home))
+    for var, candidate in (
+        ("UV_CACHE_DIR", orig_home / ".cache" / "uv"),
+        ("UV_PYTHON_INSTALL_DIR", orig_home / ".local" / "share" / "uv" / "python"),
+    ):
+        if candidate.exists():
+            monkeypatch.setenv(var, str(candidate))
+    if os.environ.get("LOCALAPPDATA"):
+        monkeypatch.setenv("LOCALAPPDATA", os.environ["LOCALAPPDATA"])
 
     import subprocess
 
@@ -176,3 +193,62 @@ def test_dev_checkout_global_command_uses_local_tree(tmp_path: Path) -> None:
     command = cli._mcp_command("global", tmp_path)
     assert command[:3] == ["uv", "run", "--directory"]
     assert command[-1] == "md-memory-bridge"
+
+
+def test_prompt_scope_uninstall_verb(monkeypatch, capsys) -> None:
+    from md_memory_bridge.cli import _prompt_scope
+
+    monkeypatch.setattr("builtins.input", lambda _prompt="": "1")
+    assert _prompt_scope("project", verb="Uninstall") == "global"
+    assert "Uninstall memory-bridge where?" in capsys.readouterr().out
+
+
+def test_interactive_false_without_stdin(monkeypatch) -> None:
+    from md_memory_bridge import cli
+
+    monkeypatch.setattr(cli.sys, "stdin", None)
+    assert cli._interactive() is False
+
+
+def test_copy_skills_backs_up_changed_file(tmp_path: Path, monkeypatch) -> None:
+    from md_memory_bridge import cli
+
+    home = tmp_path / "home"
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+
+    cli._copy_skills("global", tmp_path)
+    dst = home / ".agents" / "skills" / "remember" / "SKILL.md"
+    dst.write_text("custom skill\n", encoding="utf-8")
+
+    cli._copy_skills("global", tmp_path)
+
+    backups = list(dst.parent.glob("SKILL.md.bak*"))
+    assert backups and backups[0].read_text(encoding="utf-8") == "custom skill\n"
+    assert dst.read_text(encoding="utf-8") != "custom skill\n"
+
+
+def test_project_install_outside_checkout_skips_pyproject_guard(
+    tmp_path: Path, monkeypatch
+) -> None:
+    from types import SimpleNamespace
+
+    from md_memory_bridge import cli
+
+    project = tmp_path / "proj"
+    project.mkdir()  # no pyproject.toml: a plain user project
+    vault = tmp_path / "vault"
+    vault.mkdir()
+    monkeypatch.chdir(project)
+    monkeypatch.setattr(cli, "_is_repo_checkout", lambda *a, **k: False)
+
+    rc = cli.cmd_install(
+        SimpleNamespace(scope="project", vault_path=str(vault))
+    )
+
+    assert rc == 0
+    data = json.loads((project / "opencode.json").read_text(encoding="utf-8"))
+    assert data["mcp"]["servers"]["memory-bridge"]["command"] == [
+        "uvx",
+        "md-memory-bridge",
+    ]

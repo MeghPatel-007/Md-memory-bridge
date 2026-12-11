@@ -63,8 +63,19 @@ def _mcp_command(scope: str, cwd: Path) -> list[str]:
     return ["uv", "run", "--directory", str(cwd), "md-memory-bridge"]
 
 
-def _prompt_scope(default: str) -> str:
-    print("Install memory-bridge where?")
+def _interactive() -> bool:
+    """True only when stdin is a real terminal (safe to prompt)."""
+    stdin = sys.stdin
+    if stdin is None:
+        return False
+    try:
+        return stdin.isatty()
+    except (AttributeError, ValueError):
+        return False
+
+
+def _prompt_scope(default: str, verb: str = "Install") -> str:
+    print(f"{verb} memory-bridge where?")
     print("  1) Globally - every project on this machine")
     print("  2) This project only - skills + config in this folder")
     while True:
@@ -111,6 +122,13 @@ def _bundled_walk(rel: str):
                 yield child_rel, child
 
 
+def _skill_bytes(name: str) -> bytes:
+    bundled = _bundled(f"skills/{name}/SKILL.md")
+    if bundled is not None:
+        return bundled.read_bytes()
+    return (_repo_root() / "skills" / name / "SKILL.md").read_bytes()
+
+
 def _copy_skills(scope: str, cwd: Path) -> list[Path]:
     written = []
     for name in SKILL_NAMES:
@@ -119,39 +137,37 @@ def _copy_skills(scope: str, cwd: Path) -> list[Path]:
         else:
             dst = cwd / "skills" / name / "SKILL.md"
         dst.parent.mkdir(parents=True, exist_ok=True)
-        bundled = _bundled(f"skills/{name}/SKILL.md")
-        if bundled is not None:
-            dst.write_bytes(bundled.read_bytes())
-        else:
-            shutil.copy2(_repo_root() / "skills" / name / "SKILL.md", dst)
+        data = _skill_bytes(name)
+        if dst.exists() and dst.read_bytes() != data:
+            _backup(dst)
+        dst.write_bytes(data)
         written.append(dst)
     return written
+
+
+def _template_items() -> list[tuple[str, bytes]]:
+    bundled = list(_bundled_walk("templates"))
+    if bundled:
+        return [(rel, src.read_bytes()) for rel, src in bundled]
+    src_templates = _repo_root() / "templates"
+    return [
+        (src.relative_to(src_templates).as_posix(), src.read_bytes())
+        for src in sorted(src_templates.rglob("*"))
+        if src.is_file()
+    ]
 
 
 def _copy_templates(vault: Path) -> list[Path]:
     dst_dir = vault / "templates"
     dst_dir.mkdir(parents=True, exist_ok=True)
     written = []
-    bundled = list(_bundled_walk("templates"))
-    if bundled:
-        for rel, src in bundled:
-            dst = dst_dir / rel
-            if dst.exists():
-                continue
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            dst.write_bytes(src.read_bytes())
-            written.append(dst)
-        return written
-    src_templates = _repo_root() / "templates"
-    for src in src_templates.rglob("*"):
-        if src.is_file():
-            rel = src.relative_to(src_templates)
-            dst = dst_dir / rel
-            if dst.exists():
-                continue
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(src, dst)
-            written.append(dst)
+    for rel, data in _template_items():
+        dst = dst_dir / rel
+        if dst.exists():
+            continue
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        dst.write_bytes(data)
+        written.append(dst)
     return written
 
 
@@ -174,7 +190,7 @@ def cmd_install(args: argparse.Namespace) -> int:
 
     if scope is None:
         scope = "project" if (cwd / "pyproject.toml").exists() else "global"
-        if sys.stdin.isatty():
+        if _interactive():
             scope = _prompt_scope(scope)
 
     vault_path = args.vault_path or os.getenv("OBSIDIAN_VAULT_PATH")
@@ -200,8 +216,14 @@ def cmd_install(args: argparse.Namespace) -> int:
         print(f"error: vault does not exist: {vault}")
         return 1
 
-    if scope == "project" and not (cwd / "pyproject.toml").exists():
-        print("error: --scope project requires running inside the repo checkout.")
+    # Dev-context project installs run via uv from cwd, so cwd needs a project.
+    # Installed (uvx) project installs resolve by package name anywhere.
+    if (
+        scope == "project"
+        and _is_repo_checkout()
+        and not (cwd / "pyproject.toml").exists()
+    ):
+        print("error: --scope project requires a pyproject.toml in this folder.")
         return 1
 
     written_skills = _copy_skills(scope, cwd)
@@ -248,6 +270,8 @@ def cmd_uninstall(args: argparse.Namespace) -> int:
 
     if scope is None:
         scope = "project" if (cwd / "opencode.json").exists() else "global"
+        if _interactive():
+            scope = _prompt_scope(scope, verb="Uninstall")
 
     removed = _remove_skills(scope, cwd)
     config_path = _config_path(scope, cwd)
