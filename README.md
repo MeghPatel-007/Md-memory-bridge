@@ -79,7 +79,9 @@ uv run md-memory-bridge install --scope project
 uv run md-memory-bridge install --scope global
 ```
 
-The installer prompts: "Where do you want to keep this vault?"
+In a terminal, `uv run md-memory-bridge install` (no flags) asks where to
+install — globally or this project only — then: "Where do you want to keep
+this vault?" Flags `--scope` and `--vault-path` skip the prompts.
 
 ### 3. Run the server
 
