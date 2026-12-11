@@ -1,5 +1,3 @@
-from .server import mcp
+from .cli import main
 
-
-def main() -> None:
-    mcp.run()
+__all__ = ["main"]

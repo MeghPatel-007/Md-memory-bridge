@@ -1,0 +1,211 @@
+"""Installer and uninstaller for md-memory-bridge.
+
+Runs as `md-memory-bridge install` / `md-memory-bridge uninstall`.
+
+Copies skills, merges MCP config (with backup + print), copies templates into the
+vault (skip existing). One scope for both skills and MCP: global or project.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import sys
+from pathlib import Path
+
+SKILL_NAMES = ("remember", "retrieve", "search")
+
+
+def _backup(path: Path) -> Path | None:
+    """Back up path as path.bakN if it exists. Returns backup path or None."""
+    if not path.exists():
+        return None
+    backup = path.with_name(path.name + ".bak")
+    n = 1
+    while backup.exists():
+        backup = path.with_name(f"{path.name}.bak{n}")
+        n += 1
+    shutil.copy2(path, backup)
+    return backup
+
+
+def _config_path(scope: str, cwd: Path) -> Path:
+    if scope == "global":
+        return Path.home() / ".config" / "opencode" / "opencode.json"
+    return cwd / "opencode.json"
+
+
+def _mcp_command(scope: str, cwd: Path) -> list[str]:
+    if scope == "global":
+        # Absolute path works on this machine without publishing to PyPI.
+        # `uvx md-memory-bridge` works once the package is published.
+        return ["uv", "run", "--directory", str(_repo_root()), "md-memory-bridge"]
+    return ["uv", "run", "--directory", str(cwd), "md-memory-bridge"]
+
+
+def _repo_root() -> Path:
+    return Path(__file__).resolve().parents[2]
+
+
+def _copy_skills(scope: str, cwd: Path) -> list[Path]:
+    src_skills = _repo_root() / "skills"
+    written = []
+    for name in SKILL_NAMES:
+        src = src_skills / name / "SKILL.md"
+        if scope == "global":
+            dst = Path.home() / ".agents" / "skills" / name / "SKILL.md"
+        else:
+            dst = cwd / "skills" / name / "SKILL.md"
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src, dst)
+        written.append(dst)
+    return written
+
+
+def _copy_templates(vault: Path) -> list[Path]:
+    src_templates = _repo_root() / "templates"
+    dst_dir = vault / "templates"
+    dst_dir.mkdir(parents=True, exist_ok=True)
+    written = []
+    for src in src_templates.rglob("*"):
+        if src.is_file():
+            rel = src.relative_to(src_templates)
+            dst = dst_dir / rel
+            if dst.exists():
+                continue
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, dst)
+            written.append(dst)
+    return written
+
+
+def _remove_skills(scope: str, cwd: Path) -> list[Path]:
+    removed = []
+    for name in SKILL_NAMES:
+        if scope == "global":
+            dst = Path.home() / ".agents" / "skills" / name / "SKILL.md"
+        else:
+            dst = cwd / "skills" / name / "SKILL.md"
+        if dst.exists():
+            dst.unlink()
+            removed.append(dst)
+    return removed
+
+
+def _default_vault() -> str:
+    default = r"C:\Users\meghp\Documents\Obsidian Vault"
+    if Path(default).exists():
+        return default
+    return ""
+
+
+def cmd_install(args: argparse.Namespace) -> int:
+    scope = args.scope
+    cwd = Path.cwd()
+
+    if scope is None:
+        scope = "project" if (cwd / "pyproject.toml").exists() else "global"
+
+    vault_path = args.vault_path or os.getenv("OBSIDIAN_VAULT_PATH") or _default_vault()
+    if not vault_path:
+        print("error: --vault-path or OBSIDIAN_VAULT_PATH is required.")
+        return 1
+
+    vault = Path(vault_path).resolve()
+    if not vault.exists():
+        print(f"error: vault does not exist: {vault}")
+        return 1
+
+    if scope == "project" and not (cwd / "pyproject.toml").exists():
+        print("error: --scope project requires running inside the repo checkout.")
+        return 1
+
+    written_skills = _copy_skills(scope, cwd)
+
+    config_path = _config_path(scope, cwd)
+    backup = _backup(config_path)
+    config = {}
+    if config_path.exists():
+        config = json.loads(config_path.read_text(encoding="utf-8"))
+
+    server_entry = {
+        "type": "local",
+        "command": _mcp_command(scope, cwd),
+        "protocol": "2026-07-28",
+        "environment": {"OBSIDIAN_VAULT_PATH": str(vault)},
+    }
+    if scope == "project":
+        server_entry["cwd"] = "."
+
+    config.setdefault("mcp", {}).setdefault("servers", {})["memory-bridge"] = server_entry
+    config_path.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
+
+    written_templates = _copy_templates(vault)
+
+    print("Install complete.")
+    print(f"  scope:    {scope}")
+    print(f"  vault:    {vault}")
+    print(f"  config:   {config_path}")
+    if backup:
+        print(f"  backup:   {backup}")
+    print(f"  skills:   {len(written_skills)}")
+    for p in written_skills:
+        print(f"    + {p}")
+    print(f"  templates:{len(written_templates)} new")
+    for p in written_templates:
+        print(f"    + {p}")
+    return 0
+
+
+def cmd_uninstall(args: argparse.Namespace) -> int:
+    scope = args.scope
+    cwd = Path.cwd()
+
+    if scope is None:
+        scope = "project" if (cwd / "opencode.json").exists() else "global"
+
+    removed = _remove_skills(scope, cwd)
+    config_path = _config_path(scope, cwd)
+    removed_entry = False
+
+    if config_path.exists():
+        _backup(config_path)
+        config = json.loads(config_path.read_text(encoding="utf-8"))
+        servers = config.get("mcp", {}).get("servers", {})
+        if "memory-bridge" in servers:
+            del servers["memory-bridge"]
+            removed_entry = True
+        config_path.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
+
+    print("Uninstall complete.")
+    print(f"  scope:        {scope}")
+    print(f"  skills:       {len(removed)}")
+    for p in removed:
+        print(f"    - {p}")
+    print(f"  mcp entry:    {removed_entry}")
+    print(f"  config:       {config_path}")
+    return 0
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(prog="md-memory-bridge")
+    sub = parser.add_subparsers(dest="command")
+
+    install_p = sub.add_parser("install", help="Install skills and MCP config")
+    install_p.add_argument("--scope", choices=["global", "project"])
+    install_p.add_argument("--vault-path")
+    install_p.set_defaults(func=cmd_install)
+
+    uninstall_p = sub.add_parser("uninstall", help="Remove skills and MCP config")
+    uninstall_p.add_argument("--scope", choices=["global", "project"])
+    uninstall_p.set_defaults(func=cmd_uninstall)
+
+    args = parser.parse_args()
+    if args.command is None:
+        from .server import mcp
+
+        mcp.run()
+    else:
+        raise SystemExit(args.func(args))
