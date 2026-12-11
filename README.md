@@ -71,9 +71,9 @@ Published package (no clone needed):
 ```bash
 uvx md-memory-bridge install
 # or
-npx md-memory-bridge install
+npx --yes --package md-memory-bridge md-memory-bridge install
 # or
-bunx md-memory-bridge install
+bunx --package md-memory-bridge md-memory-bridge install
 ```
 
 From a clone:
@@ -158,12 +158,14 @@ package — no rewrite. It tries, in order:
    venv's binary, so the server keeps launching with no uv installed.
 
 ```bash
-npx md-memory-bridge install
-bunx md-memory-bridge install
+npx --yes --package md-memory-bridge md-memory-bridge install
+bunx --package md-memory-bridge md-memory-bridge install
 ```
 
 Both pass arguments straight through (`install`, `uninstall`, or no args to
-start the MCP server). Scripts can force a path with
+start the MCP server). `npx`/`bunx` fetch the launcher into a cache and run it
+once — they do not install it permanently; the `install` subcommand is what
+persists skills and MCP config. Scripts can force a path with
 `MD_MEMORY_BRIDGE_LAUNCHER=uv|pip`; non-interactive runs never prompt. From a
 clone, the folder spec works today:
 `npx --package ./npm-wrapper md-memory-bridge install`.

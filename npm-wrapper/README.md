@@ -16,11 +16,15 @@ it on your machine:
 All arguments pass through untouched, so every form works:
 
 ```sh
-npx md-memory-bridge install      # configure OpenCode (global or project)
-npx md-memory-bridge uninstall
-npx md-memory-bridge              # start the MCP server (stdio)
-bunx md-memory-bridge install     # same, via Bun
+npx --yes --package md-memory-bridge md-memory-bridge install      # configure OpenCode (global or project)
+npx --yes --package md-memory-bridge md-memory-bridge uninstall
+npx --yes --package md-memory-bridge md-memory-bridge              # start the MCP server (stdio)
+bunx --package md-memory-bridge md-memory-bridge install          # same, via Bun
 ```
+
+`npx`/`bunx` fetch the launcher into a local cache and run it once — they do
+not install it permanently. The `install` subcommand is what persists skills
+and MCP config on your machine.
 
 Non-interactive runs never prompt. To force a path in scripts/CI, set
 `MD_MEMORY_BRIDGE_LAUNCHER=uv` or `MD_MEMORY_BRIDGE_LAUNCHER=pip`.
