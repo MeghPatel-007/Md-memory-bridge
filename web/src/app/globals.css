@@ -24,6 +24,12 @@
   --font-mono: var(--font-mono);
 }
 
+html {
+  scroll-behavior: smooth;
+  /* Keep anchored sections clear of the 64px sticky nav. */
+  scroll-padding-top: 5rem;
+}
+
 body {
   background: var(--paper);
   color: var(--ink);
@@ -136,6 +142,10 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
   .hard-shadow-press {
     transition: box-shadow 140ms var(--ease-out);
   }
