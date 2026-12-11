@@ -1,0 +1,61 @@
+@import "tailwindcss";
+
+:root {
+  --paper: #ffffff;
+  --surface: #f7f7f7;
+  --halftone: #ededed;
+  --ink: #0a0a0a;
+  --ink-2: #4a4a4a;
+  --muted: #7a7a7a;
+  --hairline: #d4d4d4;
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-halftone: var(--halftone);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-muted-ink: var(--muted);
+  --color-hairline: var(--hairline);
+  --font-display: var(--font-display);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans), Arial, Helvetica, sans-serif;
+}
+
+.halftone-dots {
+  background-color: var(--halftone);
+  background-image: radial-gradient(
+    rgba(10, 10, 10, 0.14) 0.75px,
+    transparent 0.75px
+  );
+  background-size: 8px 8px;
+}
+
+.hard-shadow {
+  box-shadow: 3px 3px 0 var(--ink);
+}
+
+.hard-shadow-press {
+  box-shadow: 3px 3px 0 var(--ink);
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+
+@media (hover: hover) {
+  .hard-shadow-press:hover {
+    transform: translate(2px, 2px);
+    box-shadow: 1px 1px 0 var(--ink);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hard-shadow-press {
+    transition: none;
+  }
+}
