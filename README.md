@@ -6,6 +6,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.14%2B-blue.svg)](https://www.python.org/)
 [![MCP](https://img.shields.io/badge/MCP-2.x-black.svg)](https://modelcontextprotocol.io)
+[![PyPI](https://img.shields.io/pypi/v/md-memory-bridge.svg)](https://pypi.org/project/md-memory-bridge/)
 
 ---
 
@@ -30,6 +31,7 @@ Markdown.
 3. **Context retrieval** — `retrieve` returns a stored note in full, so a later agent gets the same context.
 4. **Layered vault** — `raw/` is the locked source layer, `wiki/` the merged layer, `templates/` the schema layer.
 5. **Catalog and log** — `index.md` lists every note with a one-line summary; `log.md` records dated writes.
+6. **Guided install/uninstall** — one command prompts for scope (global/project) and vault path, backs up config before writing, and on uninstall tells you your vault remains (it holds your data) — deleting it only on explicit typed confirmation.
 
 ---
 
@@ -37,8 +39,10 @@ Markdown.
 
 ```mermaid
 flowchart LR
+    User["User"] --> Launcher["uvx / npx / bunx launcher"]
+    Launcher --> Server["memory-bridge MCP server"]
     Agent["MCP agent"] --> Skills["Skills: remember / retrieve / search"]
-    Skills --> Server["memory-bridge MCP server"]
+    Skills --> Server
     Server --> Raw["raw/ — immutable session files"]
     Server --> Wiki["wiki/ — merged topic files"]
     Server --> Index["index.md"]
@@ -56,10 +60,23 @@ flowchart LR
 
 ### Prerequisites
 
-- **[uv](https://docs.astral.sh/uv/):** latest
-- **Python:** 3.14+
+One of: **[uv](https://docs.astral.sh/uv/)** (recommended — `uvx` fetches a
+compatible Python automatically), **Node ≥ 18** (`npx`), **Bun** (`bunx`), or
+**Python 3.14+** for running from a repo clone.
 
 ### 1. Install
+
+Published package (no clone needed):
+
+```bash
+uvx md-memory-bridge install
+# or
+npx md-memory-bridge install
+# or
+bunx md-memory-bridge install
+```
+
+From a clone:
 
 ```bash
 uv sync
@@ -146,7 +163,9 @@ bunx md-memory-bridge install
 
 Both pass arguments straight through (`install`, `uninstall`, or no args to
 start the MCP server). Scripts can force a path with
-`MD_MEMORY_BRIDGE_LAUNCHER=uv|pip`; non-interactive runs never prompt.
+`MD_MEMORY_BRIDGE_LAUNCHER=uv|pip`; non-interactive runs never prompt. From a
+clone, the folder spec works today:
+`npx --package ./npm-wrapper md-memory-bridge install`.
 
 ---
 
@@ -158,10 +177,11 @@ uv run pytest
 
 | Suite | Result |
 | --- | --- |
-| `uv run pytest` | 32 passed |
+| `uv run pytest` | 57 passed |
+| `npm test` (in `npm-wrapper/`) | 3 passed |
 
 Tests run against a throwaway vault. No network access is needed. CI runs the
-same command on Ubuntu with Python 3.14 (`.github/workflows/tests.yml`).
+same pytest command on Ubuntu with Python 3.14 (`.github/workflows/tests.yml`).
 
 ---
 
@@ -172,8 +192,9 @@ same command on Ubuntu with Python 3.14 (`.github/workflows/tests.yml`).
 | **Language** | Python 3.14+ |
 | **Protocol** | MCP 2.x (`mcp[cli]>=2.3.0`) |
 | **Testing** | pytest 9.2+ |
-| **Packaging** | uv / uv_build |
+| **Packaging** | uv / uv_build (PyPI), npm launcher (`npm-wrapper/`) |
 | **Storage** | Obsidian Markdown vault |
+| **Releases** | GitHub Releases (wheel + sdist assets per version) |
 
 ---
 
@@ -184,6 +205,7 @@ Md-memory-bridge/
 ├── src/md_memory_bridge/   # server.py — the three MCP tools
 ├── npm-wrapper/            # thin npx/bunx launcher over the Python package
 ├── skills/                 # remember, retrieve, search SKILL.md files
+├── templates/              # session + merge schemas copied into vaults
 ├── tests/                  # pytest suite against a throwaway vault
 ├── docs/agents/            # domain docs and issue-tracker conventions
 ├── .github/workflows/      # Tests CI
@@ -204,6 +226,7 @@ Md-memory-bridge/
 - :wrench: [**Domain docs**](docs/agents/domain.md) — how the skills consume domain docs.
 - :bug: [**Issue tracker**](docs/agents/issue-tracker.md) — GitHub issue conventions.
 - :jigsaw: [**Agent rules**](AGENTS.md) — repo-level agent instructions.
+- :package: [**npm launcher**](npm-wrapper/README.md) — the thin npx/bunx wrapper.
 
 ---
 
@@ -223,6 +246,7 @@ npx skills add MeghPatel-007/Md-memory-bridge
 - **Append-only raw layer.** A repeated title gets a numbered suffix; the server cannot edit or delete.
 - **Search scope.** `search` covers `raw/` and `wiki/` only. Older root-level notes are readable but not searched.
 - **Merge is planned.** The `merge` skill is not built; `templates/merge.md` is a schema placeholder.
+- **Uninstall keeps your vault.** Uninstall removes skills/config only. The vault folder stays, with a notice naming it; it is deleted only on typed confirmation (or `--delete-vault` in scripts).
 - **One user.** Designed for a single local vault, not multi-user.
 
 ---
