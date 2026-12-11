@@ -264,6 +264,44 @@ def cmd_install(args: argparse.Namespace) -> int:
     return 0
 
 
+def _looks_like_vault(path: Path) -> bool:
+    """Guard against deleting a wrongly configured path on uninstall."""
+    resolved = path.resolve()
+    if resolved in (Path.home().resolve(), Path(resolved.anchor)):
+        return False
+    return any((resolved / name).exists() for name in ("index.md", "log.md", "raw", "wiki"))
+
+
+def _handle_vault_on_uninstall(vault_path: str | None, delete_requested: bool) -> None:
+    """Tell the user the vault remains, and delete it only on explicit consent."""
+    if not vault_path:
+        return
+    vault = Path(vault_path).expanduser().resolve()
+    print(f"  vault:        {vault} (kept - contains your remembered data)")
+    if not vault.exists():
+        print("  vault note:   folder no longer exists")
+        return
+
+    delete = False
+    if _interactive():
+        print("  This folder contains everything memory-bridge remembered about you.")
+        try:
+            answer = input('Delete it permanently? Type "delete" to confirm: ').strip()
+        except EOFError:
+            answer = ""
+        delete = answer == "delete"
+    elif delete_requested:
+        delete = True
+    if not delete:
+        return
+
+    if not _looks_like_vault(vault):
+        print(f"  vault delete: refused - {vault} does not look like a memory-bridge vault")
+        return
+    shutil.rmtree(vault)
+    print(f"  vault delete: removed {vault}")
+
+
 def cmd_uninstall(args: argparse.Namespace) -> int:
     scope = args.scope
     cwd = Path.cwd()
@@ -276,12 +314,16 @@ def cmd_uninstall(args: argparse.Namespace) -> int:
     removed = _remove_skills(scope, cwd)
     config_path = _config_path(scope, cwd)
     removed_entry = False
+    vault_path = None
 
     if config_path.exists():
         _backup(config_path)
         config = json.loads(config_path.read_text(encoding="utf-8"))
         servers = config.get("mcp", {}).get("servers", {})
         if "memory-bridge" in servers:
+            vault_path = servers["memory-bridge"].get("environment", {}).get(
+                "OBSIDIAN_VAULT_PATH"
+            )
             del servers["memory-bridge"]
             removed_entry = True
         config_path.parent.mkdir(parents=True, exist_ok=True)
@@ -294,6 +336,7 @@ def cmd_uninstall(args: argparse.Namespace) -> int:
         print(f"    - {p}")
     print(f"  mcp entry:    {removed_entry}")
     print(f"  config:       {config_path}")
+    _handle_vault_on_uninstall(vault_path, getattr(args, "delete_vault", False))
     return 0
 
 
@@ -308,6 +351,12 @@ def main() -> None:
 
     uninstall_p = sub.add_parser("uninstall", help="Remove skills and MCP config")
     uninstall_p.add_argument("--scope", choices=["global", "project"])
+    uninstall_p.add_argument(
+        "--delete-vault",
+        action="store_true",
+        help="Also delete the vault folder (asks you to type 'delete' in a "
+        "terminal; deletes directly only in non-interactive runs)",
+    )
     uninstall_p.set_defaults(func=cmd_uninstall)
 
     args = parser.parse_args()

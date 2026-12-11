@@ -252,3 +252,88 @@ def test_project_install_outside_checkout_skips_pyproject_guard(
         "uvx",
         "md-memory-bridge",
     ]
+
+
+def _uninstall_project(tmp_path: Path, monkeypatch, *, vault_marker: bool = True):
+    """Project dir + vault wired through a minimal opencode.json."""
+    from types import SimpleNamespace
+
+    from md_memory_bridge import cli
+
+    project = tmp_path / "proj"
+    project.mkdir(exist_ok=True)
+    vault = tmp_path / "vault"
+    vault.mkdir(exist_ok=True)
+    if vault_marker:
+        (vault / "index.md").write_text("# index\n", encoding="utf-8")
+        (vault / "raw").mkdir(exist_ok=True)
+    (project / "opencode.json").write_text(
+        json.dumps(
+            {
+                "mcp": {
+                    "servers": {
+                        "memory-bridge": {
+                            "environment": {"OBSIDIAN_VAULT_PATH": str(vault)}
+                        }
+                    }
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.chdir(project)
+    return cli, SimpleNamespace, project, vault
+
+
+def test_uninstall_keeps_vault_by_default(tmp_path: Path, monkeypatch, capsys) -> None:
+    cli, ns, _project, vault = _uninstall_project(tmp_path, monkeypatch)
+    monkeypatch.setattr(cli, "_interactive", lambda: False)
+
+    rc = cli.cmd_uninstall(ns(scope="project", delete_vault=False))
+
+    out = capsys.readouterr().out
+    assert rc == 0
+    assert vault.is_dir()
+    assert str(vault) in out and "kept" in out
+
+
+def test_uninstall_deletes_vault_on_typed_delete(
+    tmp_path: Path, monkeypatch
+) -> None:
+    cli, ns, _project, vault = _uninstall_project(tmp_path, monkeypatch)
+    monkeypatch.setattr(cli, "_interactive", lambda: True)
+    monkeypatch.setattr("builtins.input", lambda _prompt="": "delete")
+
+    rc = cli.cmd_uninstall(ns(scope="project", delete_vault=False))
+
+    assert rc == 0
+    assert not vault.exists()
+
+
+def test_uninstall_flag_deletes_vault_non_interactive(
+    tmp_path: Path, monkeypatch
+) -> None:
+    cli, ns, _project, vault = _uninstall_project(tmp_path, monkeypatch)
+    monkeypatch.setattr(cli, "_interactive", lambda: False)
+
+    rc = cli.cmd_uninstall(ns(scope="project", delete_vault=True))
+
+    assert rc == 0
+    assert not vault.exists()
+
+
+def test_uninstall_refuses_to_delete_non_vault_folder(
+    tmp_path: Path, monkeypatch, capsys
+) -> None:
+    cli, ns, _project, vault = _uninstall_project(
+        tmp_path, monkeypatch, vault_marker=False
+    )
+    monkeypatch.setattr(cli, "_interactive", lambda: True)
+    monkeypatch.setattr("builtins.input", lambda _prompt="": "delete")
+
+    rc = cli.cmd_uninstall(ns(scope="project", delete_vault=True))
+
+    out = capsys.readouterr().out
+    assert rc == 0
+    assert vault.is_dir()
+    assert "refused" in out
