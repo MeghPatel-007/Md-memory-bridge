@@ -154,7 +154,8 @@ package — no rewrite. It tries, in order:
 2. uv missing → asks: download/install uv now (recommended), use Python/pip,
    or exit.
 3. Python/pip → finds Python ≥ 3.14 and installs into an isolated venv under
-   `~/.cache/md-memory-bridge`.
+   `~/.cache/md-memory-bridge`. The generated config then points at that
+   venv's binary, so the server keeps launching with no uv installed.
 
 ```bash
 npx md-memory-bridge install
