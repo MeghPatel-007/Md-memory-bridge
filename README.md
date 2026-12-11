@@ -35,6 +35,19 @@ Markdown.
 
 ---
 
+## Tools
+
+| Tool | Arguments | Returns |
+| --- | --- | --- |
+| `remember` | `session`, `content`, `session_id=""` | `Saved to raw/<slug>.md` — one immutable session file, `index.md` + `log.md` updated |
+| `retrieve` | `rel_path` | Full file text, or `Not found: <path>`; refuses `log.md`, `templates/`, paths outside the vault |
+| `search` | `query` | Up to 15 `path — hint` lines across `raw/` + `wiki/`, or `no` |
+
+Transport is stdio. The agent skills (`skills/`) orchestrate them:
+`retrieve` searches first, then reads the best hit.
+
+---
+
 ## System Architecture
 
 ```mermaid
@@ -108,6 +121,26 @@ uv run md-memory-bridge
 
 `opencode.json` already loads the skills from `./skills` and registers this
 server with the vault path in its environment.
+
+### Connect any MCP client
+
+The same server works in any stdio MCP client. Generic config:
+
+```json
+{
+  "mcpServers": {
+    "memory-bridge": {
+      "command": "uvx",
+      "args": ["md-memory-bridge"],
+      "env": { "OBSIDIAN_VAULT_PATH": "/absolute/path/to/your/vault" }
+    }
+  }
+}
+```
+
+With Node instead of uv: `"command": "npx"`, `"args": ["--package",
+"md-memory-bridge", "md-memory-bridge"]`. `server.json` in this repo is the
+manifest registries consume for the same configuration.
 
 ### Using memory-bridge in another project
 
@@ -213,6 +246,7 @@ Md-memory-bridge/
 ├── docs/agents/            # domain docs and issue-tracker conventions
 ├── .github/workflows/      # Tests CI
 ├── opencode.json           # skills + MCP server wiring
+├── server.json             # MCP registry manifest (official registry format)
 └── requirements.md         # behavior contract
 ```
 
