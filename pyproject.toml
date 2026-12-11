@@ -1,6 +1,6 @@
 [project]
 name = "md-memory-bridge"
-version = "0.2.0"
+version = "0.2.1"
 description = "Obsidian-backed persistent memory for MCP agents: session capture, search, and retrieval."
 readme = "README.md"
 authors = [
