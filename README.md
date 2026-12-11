@@ -85,6 +85,39 @@ uv run md-memory-bridge
 `opencode.json` already loads the skills from `./skills` and registers this
 server with the vault path in its environment.
 
+### Using memory-bridge in another project
+
+Clone this repo into the other project, or keep it standalone and run the
+installer there. One scope covers both skills and MCP config.
+
+```bash
+# Project scope (recommended): configure just this project
+uv run md-memory-bridge install --scope project --vault-path "/path/to/your/vault"
+
+# Global scope: available from every project on this machine
+uv run md-memory-bridge install --scope global --vault-path "/path/to/your/vault"
+```
+
+The installer:
+
+- Copies `skills/remember`, `skills/retrieve`, `skills/search` into the target
+  (`./skills` for project, `~/.agents/skills` for global).
+- Merges the `memory-bridge` MCP server into `opencode.json`, writing a `.bak`
+  backup first and printing the block it added.
+- Copies `templates/` into the vault, skipping any file that already exists.
+
+To remove:
+
+```bash
+uv run md-memory-bridge uninstall --scope project
+# or
+uv run md-memory-bridge uninstall --scope global
+```
+
+`uvx md-memory-bridge` works once the package is published to PyPI. Until then
+`uv run --directory <repo> md-memory-bridge` is used, which runs from a local
+checkout with no publish step.
+
 ---
 
 ## Verification & Testing
