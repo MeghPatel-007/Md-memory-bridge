@@ -195,6 +195,54 @@ def test_dev_checkout_global_command_uses_local_tree(tmp_path: Path) -> None:
     assert command[-1] == "md-memory-bridge"
 
 
+def test_installed_command_prefers_uvx(tmp_path: Path, monkeypatch) -> None:
+    from md_memory_bridge import cli
+
+    monkeypatch.setattr(cli, "_is_repo_checkout", lambda *a, **k: False)
+    monkeypatch.setattr(
+        cli.shutil, "which", lambda name: "C:/tools/uvx.exe" if name == "uvx" else None
+    )
+    assert cli._mcp_command("global", tmp_path) == ["uvx", "md-memory-bridge"]
+
+
+def test_installed_command_falls_back_to_uv_tool_run(tmp_path: Path, monkeypatch) -> None:
+    from md_memory_bridge import cli
+
+    monkeypatch.setattr(cli, "_is_repo_checkout", lambda *a, **k: False)
+    monkeypatch.setattr(
+        cli.shutil, "which", lambda name: "C:/tools/uv.exe" if name == "uv" else None
+    )
+    assert cli._mcp_command("project", tmp_path) == [
+        "uv",
+        "tool",
+        "run",
+        "md-memory-bridge",
+    ]
+
+
+def test_installed_command_uses_launcher_pip_venv_without_uv(
+    tmp_path: Path, monkeypatch
+) -> None:
+    from md_memory_bridge import cli
+
+    monkeypatch.setattr(cli, "_is_repo_checkout", lambda *a, **k: False)
+    monkeypatch.setattr(cli.shutil, "which", lambda _name: None)
+
+    bin_dir = (
+        tmp_path / ".cache" / "md-memory-bridge" / "venv"
+        / ("Scripts" if os.name == "nt" else "bin")
+    )
+    bin_dir.mkdir(parents=True)
+    exe_name = "md-memory-bridge.exe" if os.name == "nt" else "md-memory-bridge"
+    exe = bin_dir / exe_name
+    exe.write_text("", encoding="utf-8")
+    monkeypatch.setattr(
+        cli.sys, "executable", str(bin_dir / ("python.exe" if os.name == "nt" else "python"))
+    )
+
+    assert cli._mcp_command("global", tmp_path) == [str(exe)]
+
+
 def test_prompt_scope_uninstall_verb(monkeypatch, capsys) -> None:
     from md_memory_bridge.cli import _prompt_scope
 

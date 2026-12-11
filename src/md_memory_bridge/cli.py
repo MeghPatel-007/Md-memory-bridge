@@ -53,11 +53,48 @@ def _is_repo_checkout(cli_file: Path | None = None) -> bool:
     )
 
 
-def _mcp_command(scope: str, cwd: Path) -> list[str]:
-    # Repo checkout: run the local tree. Installed (uvx) context: the repo path
-    # would point inside an ephemeral uv cache, so resolve by package name.
-    if not _is_repo_checkout():
+def _uvx_command() -> list[str] | None:
+    if shutil.which("uvx"):
         return ["uvx", "md-memory-bridge"]
+    if shutil.which("uv"):
+        return ["uv", "tool", "run", "md-memory-bridge"]
+    return None
+
+
+def _launcher_venv_exe(executable: str) -> str | None:
+    """Entry point of the pip launcher venv, when running inside it.
+
+    The npx/bunx pip fallback installs into ~/.cache/md-memory-bridge/venv;
+    the config written then must point at that venv binary, not at uvx,
+    which may not exist on that machine at all.
+    """
+    marker = (".cache", "md-memory-bridge", "venv")
+    parts = Path(executable).parts
+    if not any(parts[i : i + 3] == marker for i in range(len(parts) - 2)):
+        return None
+    for name in ("md-memory-bridge.exe", "md-memory-bridge"):
+        candidate = Path(executable).parent / name
+        if candidate.is_file():
+            return str(candidate)
+    return None
+
+
+def _installed_command() -> list[str]:
+    uvx_command = _uvx_command()
+    if uvx_command:
+        return uvx_command
+    venv_exe = _launcher_venv_exe(sys.executable)
+    if venv_exe:
+        return [venv_exe]
+    return ["uvx", "md-memory-bridge"]
+
+
+def _mcp_command(scope: str, cwd: Path) -> list[str]:
+    # Repo checkout: run the local tree. Installed context: match how this
+    # package is actually runnable here (uvx, uv tool run, or the pip venv
+    # the npx/bunx launcher created) instead of an ephemeral repo path.
+    if not _is_repo_checkout():
+        return _installed_command()
     if scope == "global":
         return ["uv", "run", "--directory", str(_repo_root()), "md-memory-bridge"]
     return ["uv", "run", "--directory", str(cwd), "md-memory-bridge"]
