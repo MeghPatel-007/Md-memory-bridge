@@ -135,3 +135,19 @@ def test_readme_documents_skills() -> None:
     text = path.read_text(encoding="utf-8")
     for needle in ("remember", "retrieve", "search", "OBSIDIAN_VAULT_PATH", "npx skills add"):
         assert needle in text, f"README.md does not mention {needle!r}"
+
+
+def test_bundled_assets_match_repo_copies() -> None:
+    """Wheel assets must stay identical to the canonical repo skills/templates."""
+    assets = ROOT / "src" / "md_memory_bridge" / "assets"
+    for skill in SKILLS:
+        bundled = assets / "skills" / skill / "SKILL.md"
+        assert bundled.is_file(), f"missing bundled skill asset: {bundled}"
+        assert bundled.read_bytes() == (ROOT / "skills" / skill / "SKILL.md").read_bytes()
+    bundled_templates = {p.name for p in (assets / "templates").glob("*.md")}
+    repo_templates = {p.name for p in (ROOT / "templates").glob("*.md")}
+    assert bundled_templates == repo_templates
+    for name in repo_templates:
+        assert (assets / "templates" / name).read_bytes() == (
+            ROOT / "templates" / name
+        ).read_bytes()
