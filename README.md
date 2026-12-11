@@ -240,6 +240,7 @@ same pytest command on Ubuntu with Python 3.14 (`.github/workflows/tests.yml`).
 Md-memory-bridge/
 ├── src/md_memory_bridge/   # server.py — the three MCP tools
 ├── npm-wrapper/            # thin npx/bunx launcher over the Python package
+├── web/                    # single-page landing site (Next.js, Vercel)
 ├── skills/                 # remember, retrieve, search SKILL.md files
 ├── templates/              # session + merge schemas copied into vaults
 ├── tests/                  # pytest suite against a throwaway vault
