@@ -139,3 +139,40 @@ def test_uninstall_removes_skills_and_mcp_entry(
     config = Path(tmp_path / "opencode.json")
     data = json.loads(config.read_text(encoding="utf-8"))
     assert "memory-bridge" not in data.get("mcp", {}).get("servers", {})
+
+
+def test_prompt_scope_choices(monkeypatch) -> None:
+    from md_memory_bridge.cli import _prompt_scope
+
+    monkeypatch.setattr("builtins.input", lambda _prompt="": "2")
+    assert _prompt_scope("global") == "project"
+
+    monkeypatch.setattr("builtins.input", lambda _prompt="": "")
+    assert _prompt_scope("global") == "global"
+    assert _prompt_scope("project") == "project"
+
+    monkeypatch.setattr("builtins.input", lambda _prompt="": "global")
+    assert _prompt_scope("project") == "global"
+
+
+def test_repo_checkout_detection(tmp_path: Path) -> None:
+    from md_memory_bridge.cli import _is_repo_checkout
+
+    repo = tmp_path / "repo"
+    cli_file = repo / "src" / "md_memory_bridge" / "cli.py"
+    cli_file.parent.mkdir(parents=True)
+    (repo / "skills").mkdir()
+    (repo / "pyproject.toml").write_text('[project]\nname = "x"\n')
+    assert _is_repo_checkout(cli_file)
+
+    installed = tmp_path / "site-packages" / "md_memory_bridge" / "cli.py"
+    installed.parent.mkdir(parents=True)
+    assert not _is_repo_checkout(installed)
+
+
+def test_dev_checkout_global_command_uses_local_tree(tmp_path: Path) -> None:
+    from md_memory_bridge import cli
+
+    command = cli._mcp_command("global", tmp_path)
+    assert command[:3] == ["uv", "run", "--directory"]
+    assert command[-1] == "md-memory-bridge"
