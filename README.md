@@ -113,13 +113,16 @@ The installer:
   backup first and printing the block it added.
 - Copies `templates/` into the vault, skipping any file that already exists.
 
-To remove:
+To remove (prompts for scope in a terminal when `--scope` is omitted):
 
 ```bash
 uv run md-memory-bridge uninstall --scope project
 # or
 uv run md-memory-bridge uninstall --scope global
 ```
+
+Changed skills are backed up as `SKILL.md.bak` next to the original before
+overwrite.
 
 `uvx md-memory-bridge` works once the package is published to PyPI. Until then
 `uv run --directory <repo> md-memory-bridge` is used, which runs from a local
